@@ -1,0 +1,93 @@
+{
+  "__header__": {
+    "fileType": "LDtk Project JSON (Shattered Continuum Schema)",
+    "app": "LDtk-Compatible Level Pipeline",
+    "schemaVersion": "1.5.3"
+  },
+  "identifier": "Astraea_9_Campaign",
+  "worldWidth": 4720,
+  "logicalWidth": 1280,
+  "logicalHeight": 720,
+  "groundY": 585,
+  "bossTriggerX": 3440,
+  "bossSpawnX": 4020,
+  "stellarCoreX": 4240,
+  "zones": [
+    { "id": "zone0", "minX": 0, "maxX": 475, "name": "ZONE 0 // DORM 4B THRESHOLD" },
+    { "id": "zone1", "minX": 475, "maxX": 1880, "name": "ZONE 1 // CRYSTAL CLIFF" },
+    { "id": "zone2", "minX": 1880, "maxX": 3320, "name": "ZONE 2 // METEOR CHASM" },
+    { "id": "zone3", "minX": 3320, "maxX": 4720, "name": "ZONE 3 // SHATTERED SPIRE" }
+  ],
+  "platforms": [
+    { "id": "dorm-floor", "x": 0, "y": 585, "w": 475, "h": 160, "kind": "dorm" },
+    { "id": "zone1-main", "x": 475, "y": 585, "w": 1405, "h": 160, "kind": "cliff" },
+    { "id": "zone1-ledge1", "x": 760, "y": 470, "w": 235, "h": 38, "kind": "ledge" },
+    { "id": "zone1-ledge2", "x": 1140, "y": 400, "w": 250, "h": 38, "kind": "ledge" },
+    { "id": "zone1-ledge3", "x": 1525, "y": 470, "w": 230, "h": 38, "kind": "ledge" },
+    { "id": "chasm-rock1", "x": 2150, "y": 525, "w": 170, "h": 54, "kind": "ledge" },
+    { "id": "chasm-rock2", "x": 2540, "y": 465, "w": 185, "h": 56, "kind": "ledge" },
+    { "id": "chasm-rock3", "x": 2995, "y": 520, "w": 170, "h": 54, "kind": "ledge" },
+    { "id": "zone3-spire", "x": 3320, "y": 585, "w": 1400, "h": 160, "kind": "spire" },
+    { "id": "zone3-ledge-l", "x": 3500, "y": 455, "w": 215, "h": 38, "kind": "ledge" },
+    { "id": "zone3-ledge-r", "x": 4385, "y": 455, "w": 195, "h": 38, "kind": "ledge" }
+  ],
+  "movingPlatforms": [
+    { "id": "chasm-mover-1", "baseX": 1965, "baseY": 542, "w": 140, "h": 26, "ampX": 65, "ampY": 0, "speed": 1.65, "phase": 0 },
+    { "id": "chasm-mover-2", "baseX": 2815, "baseY": 502, "w": 140, "h": 26, "ampX": 65, "ampY": 28, "speed": 1.5, "phase": 1.57 }
+  ],
+  "voidGeysers": [
+    { "id": "geyser-1", "x": 1060, "y": 585, "boostVy": -835 },
+    { "id": "geyser-2", "x": 2632, "y": 465, "boostVy": -845 },
+    { "id": "geyser-3", "x": 3820, "y": 585, "boostVy": -825 }
+  ],
+  "checkpoints": [
+    { "id": "cp-cliff", "x": 545, "y": 585, "label": "ASTRAEA ARRIVAL" },
+    { "id": "cp-chasm", "x": 1820, "y": 585, "label": "CHASM ANCHOR" },
+    { "id": "cp-spire", "x": 3395, "y": 585, "label": "SPIRE ANCHOR" }
+  ],
+  "destructibleCrystals": [
+    { "id": "cry-1", "x": 650, "y": 585, "scale": 1.05, "hp": 36, "shards": 3 },
+    { "id": "cry-2", "x": 875, "y": 470, "scale": 0.85, "hp": 30, "shards": 2 },
+    { "id": "cry-3", "x": 1265, "y": 400, "scale": 0.92, "hp": 34, "shards": 3 },
+    { "id": "cry-4", "x": 1730, "y": 585, "scale": 1.15, "hp": 40, "shards": 3 },
+    { "id": "cry-5", "x": 2235, "y": 525, "scale": 0.9, "hp": 32, "shards": 3 },
+    { "id": "cry-6", "x": 3080, "y": 520, "scale": 0.95, "hp": 34, "shards": 3 },
+    { "id": "cry-7", "x": 3605, "y": 455, "scale": 0.95, "hp": 36, "shards": 3 },
+    { "id": "cry-8", "x": 4480, "y": 455, "scale": 1.0, "hp": 36, "shards": 3 }
+  ],
+  "ruinPillars": [
+    { "x": 620, "y": 585, "h": 175, "tilt": -0.06 },
+    { "x": 1440, "y": 585, "h": 210, "tilt": 0.05 },
+    { "x": 3430, "y": 585, "h": 235, "tilt": -0.04 },
+    { "x": 4520, "y": 585, "h": 245, "tilt": 0.06 }
+  ],
+  "enemySpawns": [
+    { "x": 910, "y": 585, "elite": false },
+    { "x": 1255, "y": 400, "elite": false },
+    { "x": 1465, "y": 585, "elite": false },
+    { "x": 1740, "y": 585, "elite": true },
+    { "x": 2240, "y": 525, "elite": false },
+    { "x": 2635, "y": 465, "elite": true },
+    { "x": 3080, "y": 520, "elite": true }
+  ],
+  "diegeticRifts": {
+    "dorm": {
+      "id": "dorm",
+      "videoSrc": "./story/act1_video.mp4",
+      "x": 58,
+      "y": 112,
+      "w": 395,
+      "h": 428,
+      "portalTriggerX": 455
+    },
+    "climax": {
+      "id": "climax",
+      "videoSrc": "./story/rift_finale.mp4",
+      "x": 3640,
+      "y": 136,
+      "w": 612,
+      "h": 352,
+      "portalTriggerX": 4305
+    }
+  }
+}
