@@ -9,7 +9,7 @@ andromeda/
 ├── .gitignore                   # Excludes node_modules/, dist/, logs & OS metadata
 ├── README.md                    # GitHub repository overview & quick-start guide
 ├── PROJECT_FILES_GUIDE.md       # Workspace guide documenting every folder and file
-├── reference-media/             # Original reference .jpg frames, Act I & Finale .mp4 videos (untouched)
+├── reference-media/             # Original reference .jpg/.mp4 media + hollow_stalker_villain_ref.jpg
 └── shattered-continuum/         # Multi-page Vite + TypeScript CRT Terminal & 2D Game
     ├── README.md                # Multi-page tour guide, controls & run/build commands
     ├── package.json             # TypeScript & Vite dependencies
@@ -53,7 +53,7 @@ andromeda/
             ├── Entities2D.ts    # HeroId, EnemyArchetype, Player (Shield/Plunge/PhantomEdge), FloorEruption, 3-Phase Boss types
             ├── DiegeticRift2D.ts# Offscreen 24fps crystal-masked video rift compositor (auto-pauses offscreen)
             ├── World2D.ts       # Responsive-viewport Astraea-9 cliffs, Dorm 4B threshold, geysers, checkpoints & backdrop cache
-            ├── AnimeSprites2D.ts# Astral Knight Kael, Cyber-Valkyrie Vex, Stalkers/Wraiths/Weavers & 4-Armed 3-Phase Boss
+            ├── AnimeSprites2D.ts# Astral Knight Kael, Cyber-Valkyrie Vex, Void Villains & 4-Armed Travelling-Shadow Boss
             ├── RiftBreachSequence.ts # Standalone 2D breach reference renderer
             └── ArenaGame2D.ts   # Responsive 60Hz combat engine: Sword, Plunge, Shield/Parry, Phantom Dodge, Blade Clash & Endless Waves
 ```

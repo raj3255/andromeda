@@ -94,6 +94,8 @@ body {
   inset: 0;
   z-index: 60;
   pointer-events: none;
+  will-change: opacity;
+  contain: strict;
   opacity: 0;
   transition: opacity 0.2s ease;
   background: repeating-linear-gradient(
@@ -110,6 +112,8 @@ body {
   inset: 0;
   z-index: 61;
   pointer-events: none;
+  will-change: opacity;
+  contain: strict;
   opacity: 0;
   transition: opacity 0.2s ease;
   background: radial-gradient(
@@ -685,6 +689,10 @@ body.crt-on #main-container {
   color: var(--dim);
   width: 105px;
   font-weight: 700;
+}
+
+body.play-mode #crt-scanlines {
+  display: none;
 }
 
 /* Play Page (2D Canvas + Compact Terminal HUD) */

@@ -47,7 +47,7 @@ export class DiegeticRift2D {
   constructor(dormDef: DiegeticRiftDef2D, climaxDef: DiegeticRiftDef2D) {
     this.dormDef = dormDef;
     this.climaxDef = climaxDef;
-    this.dormVideo = this.createOffscreenVideo(dormDef.videoSrc, 'auto');
+    this.dormVideo = this.createOffscreenVideo(dormDef.videoSrc, 'metadata');
     this.climaxVideo = this.createOffscreenVideo(climaxDef.videoSrc, 'metadata');
 
     this.maskCanvas = this.buildMaskCanvas();
@@ -86,6 +86,7 @@ export class DiegeticRift2D {
   }
 
   public startDormPlayback(): void {
+    if (this.dormVideo.preload !== 'auto') this.dormVideo.preload = 'auto';
     this.dormVideo.muted = true;
     void this.dormVideo.play().catch(() => {});
   }
@@ -125,6 +126,7 @@ export class DiegeticRift2D {
     const dormScreenX = this.dormDef.x - camX;
     const dormVisible = dormScreenX + this.dormDef.w >= -160 && dormScreenX <= viewW + 160;
     if (dormVisible && !this.climaxOpen) {
+      if (this.dormVideo.preload !== 'auto') this.dormVideo.preload = 'auto';
       if (this.dormVideo.paused && !this.dormVideo.ended) {
         void this.dormVideo.play().catch(() => {});
       }

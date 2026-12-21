@@ -60,7 +60,7 @@ const FILES = [
     name: 'HOLLOW STALKER',
     role: 'Rift Guardian // Boss',
     origin: 'Shattered Spire',
-    tech: 'Gravity Shockwaves, Void Armor Mask',
+    tech: '4-Armed Abyssal Claws, Travelling Black Shadow, Void Mask',
     status: 'ARMOR WEAK TO [Q]',
     href: './play.html?boss=1',
     portrait: ' .[o   o].\n  \\  V  /\n   |###|\n ==|###|==\n~~~|###|~~~'

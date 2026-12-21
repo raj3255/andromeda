@@ -67,6 +67,7 @@ export class ArenaGame2D {
   private accumulator = 0;
   private elapsed = 0;
   private fps = 60;
+  private renderMs = 1.5;
 
   // Responsive dynamic logical viewport (prevents aspect cutoffs on any screen!)
   private viewW = 1280;
@@ -351,7 +352,7 @@ export class ArenaGame2D {
   }
 
   private syncViewportMetrics(): void {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    const dpr = 1;
     const vw = Math.max(320, window.innerWidth || 1280);
     const vh = Math.max(240, window.innerHeight || 720);
     const aspect = vw / vh;
@@ -717,8 +718,8 @@ export class ArenaGame2D {
       patternTimer: 0,
       clashWindowTimer: 0,
       laserSweepAngle: Math.PI,
-      maskOffsetX: -48,
-      maskOffsetY: -345,
+      maskOffsetX: -148,
+      maskOffsetY: -286,
       swayPhase: 0
     };
 
@@ -1360,7 +1361,7 @@ export class ArenaGame2D {
       this.boss.voidArmor = true;
       this.sfx.playBambooCrack();
       this.triggerShake(11, 0.35);
-      this.pushComms('BOSS PHASE 2 // DEMON HORNS & FLOOR ERUPTIONS UNLOCKED!');
+      this.pushComms('BOSS PHASE 2 // ABYSSAL SHADOW STORM & ERUPTIONS!');
     } else if (this.boss.phase === 2 && this.boss.hp <= this.boss.maxHp * 0.3) {
       this.boss.phase = 3;
       this.boss.voidArmor = true;
@@ -1472,7 +1473,10 @@ export class ArenaGame2D {
         }
       }
       const interpAlpha = Math.max(0, Math.min(1, this.accumulator / FIXED_DT));
+      const t0 = performance.now();
       this.render(rawDt, interpAlpha);
+      const dtMs = performance.now() - t0;
+      this.renderMs = this.renderMs * 0.85 + dtMs * 0.15;
       this.updateHUD();
     }
 
@@ -1507,6 +1511,44 @@ export class ArenaGame2D {
         color: Math.random() < 0.5 ? '#ff3b66' : '#5cecff',
         gravity: 90
       });
+    }
+
+    // Living black-shadow motes drifting off Boss & nearby Mimics
+    if (this.boss.active && !this.boss.defeated && !this.boss.frozen && this.particles.length < 90 && Math.random() < 0.35) {
+      const fromNeck = Math.random() < 0.42;
+      const sx = fromNeck
+        ? this.boss.x + this.boss.maskOffsetX * (0.25 + Math.random() * 0.75) + (Math.random() - 0.5) * 32
+        : this.boss.x + (Math.random() - 0.5) * 165;
+      const sy = fromNeck
+        ? this.boss.y - 180 + (this.boss.maskOffsetY + 180) * Math.random()
+        : this.boss.y - 14 - Math.random() * 175;
+      this.particles.push({
+        x: sx,
+        y: sy,
+        vx: (Math.random() - 0.5) * 68,
+        vy: -38 - Math.random() * 72,
+        size: 3.0 + Math.random() * 3.8,
+        life: 0.55 + Math.random() * 0.5,
+        maxLife: 1.05,
+        color: Math.random() < 0.72 ? '#07030e' : '#7b2ce0',
+        gravity: -65
+      });
+    }
+    if (this.particles.length < 90 && this.mimics.length > 0 && Math.random() < 0.14) {
+      const m = this.mimics[Math.floor(Math.random() * this.mimics.length)];
+      if (!m.frozen && Math.abs(m.x - this.player.x) < 720) {
+        this.particles.push({
+          x: m.x + (Math.random() - 0.5) * 44,
+          y: m.y - 12 - Math.random() * 88,
+          vx: (Math.random() - 0.5) * 48,
+          vy: -30 - Math.random() * 48,
+          size: 2.5 + Math.random() * 2.8,
+          life: 0.45 + Math.random() * 0.4,
+          maxLife: 0.85,
+          color: Math.random() < 0.75 ? '#07030e' : '#6526b8',
+          gravity: -50
+        });
+      }
     }
 
     if ((this.player.x > 1880 && this.player.x < 3320) || (this.boss.active && !this.boss.defeated && this.boss.phase >= 2)) {
@@ -2101,16 +2143,16 @@ export class ArenaGame2D {
     this.boss.swayPhase += dt * (this.boss.phase === 3 ? 3.2 : this.boss.phase === 2 ? 2.6 : 1.9);
 
     if (this.boss.staggerTimer > 0) {
-      // Mask drops low during Poise Stagger so melee/combo strikes connect effortlessly!
-      this.boss.maskOffsetX += (-130 - this.boss.maskOffsetX) * Math.min(1, dt * 8);
-      this.boss.maskOffsetY += (-95 - this.boss.maskOffsetY) * Math.min(1, dt * 8);
+      // Mask lowers cleanly to strike height while staying clear of the cloak
+      this.boss.maskOffsetX += (-148 - this.boss.maskOffsetX) * Math.min(1, dt * 8);
+      this.boss.maskOffsetY += (-158 - this.boss.maskOffsetY) * Math.min(1, dt * 8);
       return;
     }
 
     if (this.boss.pattern === 'clash') {
       this.boss.patternTimer -= dt;
       this.boss.maskOffsetX += (this.player.x + 115 - this.boss.x - this.boss.maskOffsetX) * Math.min(1, dt * 10);
-      this.boss.maskOffsetY += (-82 - this.boss.maskOffsetY) * Math.min(1, dt * 10);
+      this.boss.maskOffsetY += (-142 - this.boss.maskOffsetY) * Math.min(1, dt * 10);
       if (this.boss.patternTimer <= 0) {
         if (this.boss.clashWindowTimer > 0) {
           this.boss.clashWindowTimer = 0;
@@ -2121,8 +2163,8 @@ export class ArenaGame2D {
     } else if (this.boss.pattern === 'slam') {
       this.boss.patternTimer -= dt;
       if (this.boss.patternTimer > 0.7) {
-        this.boss.maskOffsetY += (-85 - this.boss.maskOffsetY) * Math.min(1, dt * 12);
-        this.boss.maskOffsetX += (-165 - this.boss.maskOffsetX) * Math.min(1, dt * 12);
+        this.boss.maskOffsetY += (-188 - this.boss.maskOffsetY) * Math.min(1, dt * 12);
+        this.boss.maskOffsetX += (-168 - this.boss.maskOffsetX) * Math.min(1, dt * 12);
       } else if (this.boss.patternTimer <= 0) {
         this.boss.pattern = 'idle';
       }
@@ -2156,9 +2198,9 @@ export class ArenaGame2D {
         this.boss.pattern = 'idle';
       }
     } else {
-      const baseH = this.boss.phase >= 2 ? -350 : -320;
-      const targetX = -58 + Math.sin(this.boss.swayPhase) * 78;
-      const targetY = baseH + Math.cos(this.boss.swayPhase * 1.3) * 32;
+      const baseH = this.boss.phase >= 2 ? -305 : -286;
+      const targetX = -148 + Math.sin(this.boss.swayPhase) * 28;
+      const targetY = baseH + Math.cos(this.boss.swayPhase * 1.3) * 18;
       this.boss.maskOffsetX += (targetX - this.boss.maskOffsetX) * Math.min(1, dt * 6);
       this.boss.maskOffsetY += (targetY - this.boss.maskOffsetY) * Math.min(1, dt * 6);
     }
@@ -2381,7 +2423,7 @@ export class ArenaGame2D {
 
   private render(dt: number, interpAlpha: number): void {
     const ctx = this.ctx;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    const dpr = 1;
     const vw = Math.max(320, window.innerWidth || 1280);
     const vh = Math.max(240, window.innerHeight || 720);
     const cw = Math.floor(vw * dpr);
@@ -2451,8 +2493,14 @@ export class ArenaGame2D {
       }
     }
 
-    for (const m of this.meteors) this.drawMeteor2D(ctx, m);
-    for (const m of this.mimics) drawVoidMimic2D(ctx, m, this.camX, this.elapsed);
+    for (const m of this.meteors) {
+      if (m.x + 120 < this.camX || m.x - 120 > this.camX + this.viewW) continue;
+      this.drawMeteor2D(ctx, m);
+    }
+    for (const m of this.mimics) {
+      if (m.x + 180 < this.camX || m.x - 180 > this.camX + this.viewW) continue;
+      drawVoidMimic2D(ctx, m, this.camX, this.elapsed);
+    }
     drawHollowStalkerBoss2D(ctx, this.boss, this.camX, this.elapsed);
 
     for (const sw of this.shockwaves) {
@@ -2684,7 +2732,7 @@ export class ArenaGame2D {
       this.elRank.textContent = rk;
     }
 
-    const fpsLabel = `${this.getFps()} FPS`;
+    const fpsLabel = `${this.getFps()} FPS · ${this.renderMs.toFixed(1)}ms`;
     if (this.elFps && fpsLabel !== this.lastHud.fps) {
       this.lastHud.fps = fpsLabel;
       this.elFps.textContent = fpsLabel;

@@ -1,4 +1,4 @@
-export type GlowKind = 'gold' | 'cyan' | 'crimson' | 'violet' | 'emerald' | 'white';
+export type GlowKind = 'gold' | 'cyan' | 'crimson' | 'violet' | 'emerald' | 'white' | 'shadow';
 
 const GLOW_COLORS: Record<GlowKind, [string, string, string]> = {
   gold: ['rgba(255, 226, 130, 0.92)', 'rgba(255, 200, 75, 0.42)', 'rgba(255, 180, 48, 0)'],
@@ -6,7 +6,8 @@ const GLOW_COLORS: Record<GlowKind, [string, string, string]> = {
   crimson: ['rgba(255, 58, 102, 0.92)', 'rgba(255, 42, 85, 0.42)', 'rgba(255, 34, 75, 0)'],
   violet: ['rgba(186, 108, 255, 0.9)', 'rgba(155, 78, 240, 0.4)', 'rgba(130, 56, 235, 0)'],
   emerald: ['rgba(74, 242, 161, 0.9)', 'rgba(50, 215, 138, 0.4)', 'rgba(40, 190, 120, 0)'],
-  white: ['rgba(255, 252, 240, 0.95)', 'rgba(255, 244, 215, 0.45)', 'rgba(255, 240, 200, 0)']
+  white: ['rgba(255, 252, 240, 0.95)', 'rgba(255, 244, 215, 0.45)', 'rgba(255, 240, 200, 0)'],
+  shadow: ['rgba(4, 2, 10, 0.96)', 'rgba(34, 10, 62, 0.52)', 'rgba(8, 3, 18, 0)']
 };
 
 /**

@@ -57,70 +57,78 @@ export function mountStalkerTourCanvas(canvas: HTMLCanvasElement): () => void {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, 640, 360);
 
-    // Golden-violet Black Hole top-left
-    const bhGrad = ctx.createRadialGradient(125, 92, 18, 125, 92, 85);
-    bhGrad.addColorStop(0, '#020105');
-    bhGrad.addColorStop(0.32, '#ffd479');
-    bhGrad.addColorStop(0.6, 'rgba(182, 92, 255, 0.5)');
-    bhGrad.addColorStop(1, 'rgba(20, 8, 45, 0)');
-    ctx.fillStyle = bhGrad;
+    // Colliding fractured molten moons & nebula glow behind the Stalker (matching reference framing)
+    const moon1 = ctx.createRadialGradient(135, 118, 14, 155, 128, 92);
+    moon1.addColorStop(0, '#ffd89a');
+    moon1.addColorStop(0.45, '#b67d56');
+    moon1.addColorStop(0.85, '#3b2538');
+    moon1.addColorStop(1, '#12081e');
+    ctx.fillStyle = moon1;
     ctx.beginPath();
-    ctx.arc(125, 92, 85, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#020105';
-    ctx.beginPath();
-    ctx.arc(125, 92, 28, 0, Math.PI * 2);
+    ctx.arc(145, 122, 86, 0, Math.PI * 2);
     ctx.fill();
 
-    // Obsidian spire floor + cyan vein
-    ctx.fillStyle = '#141528';
-    ctx.fillRect(0, 316, 640, 44);
-    ctx.strokeStyle = '#5cecff';
-    ctx.lineWidth = 2.5;
+    const moon2 = ctx.createRadialGradient(295, 92, 18, 305, 102, 130);
+    moon2.addColorStop(0, '#f2ca8f');
+    moon2.addColorStop(0.38, '#7a5248');
+    moon2.addColorStop(0.8, '#281d38');
+    moon2.addColorStop(1, 'rgba(14, 7, 26, 0.2)');
+    ctx.fillStyle = moon2;
     ctx.beginPath();
-    ctx.moveTo(0, 318);
-    ctx.lineTo(640, 318);
+    ctx.arc(298, 98, 122, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Molten fissure seam between colliding moons
+    ctx.strokeStyle = '#ff9848';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(192, 54);
+    ctx.lineTo(176, 98);
+    ctx.lineTo(205, 138);
+    ctx.lineTo(188, 184);
     ctx.stroke();
 
-    // Crackling purple lightning arcs
-    ctx.strokeStyle = 'rgba(200, 130, 255, 0.72)';
+    // Obsidian spire floor & drifting pale mist
+    ctx.fillStyle = '#141524';
+    ctx.fillRect(0, 314, 640, 46);
+    ctx.strokeStyle = '#5cecff';
     ctx.lineWidth = 2;
-    for (let b = 0; b < 3; b++) {
-      const jitter = Math.sin(t * 9 + b * 2) * 14;
-      ctx.beginPath();
-      ctx.moveTo(430 + b * 35, 30);
-      ctx.lineTo(410 + jitter, 120);
-      ctx.lineTo(455 - jitter, 200);
-      ctx.lineTo(420, 316);
-      ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, 316);
+    ctx.lineTo(640, 316);
+    ctx.stroke();
+
+    // Floating dark rock shards
+    ctx.fillStyle = '#2a2736';
+    for (let k = 0; k < 7; k++) {
+      const rx = ((k * 97 + t * 8) % 610) + 15;
+      const ry = 38 + (k % 3) * 42 + Math.sin(t * 2 + k) * 5;
+      ctx.fillRect(rx, ry, 10 + (k % 3) * 5, 12);
     }
 
-    bossMock.maskOffsetX = -46 + Math.sin(t * 2.2) * 18;
-    bossMock.maskOffsetY = -225 + Math.cos(t * 2.8) * 10;
-    bossMock.y = 320;
+    // Draw scaled 4-armed Hollow Stalker with arched bamboo spine & travelling black shadows
+    bossMock.maskOffsetX = -112 + Math.sin(t * 2.0) * 14;
+    bossMock.maskOffsetY = -275 + Math.cos(t * 2.4) * 10;
+    bossMock.x = 0;
+    bossMock.y = 0;
+    ctx.save();
+    ctx.translate(382, 336);
+    ctx.scale(0.72, 0.72);
     drawHollowStalkerBoss2D(ctx, bossMock, 0, t);
+    ctx.restore();
 
-    // Golden Time-Freeze dome & Supernova arc
-    const domeGrad = ctx.createRadialGradient(170, 265, 16, 170, 265, 92);
-    domeGrad.addColorStop(0, 'rgba(255, 224, 120, 0.05)');
-    domeGrad.addColorStop(0.85, 'rgba(255, 208, 75, 0.36)');
-    domeGrad.addColorStop(1, 'rgba(255, 224, 120, 0)');
-    ctx.fillStyle = domeGrad;
+    // Left hero energy arc + pale drifting floor mist
+    ctx.strokeStyle = 'rgba(92, 236, 255, 0.85)';
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.arc(170, 265, 92, Math.PI, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#ffd479';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(170, 265, 90, Math.PI, Math.PI * 2);
+    ctx.arc(82, 276, 62, 1.35, 2.55);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(255, 212, 121, 0.85)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(165, 228);
-    ctx.lineTo(395 + bossMock.maskOffsetX * 0.2, 118);
-    ctx.stroke();
+    const mistGrad = ctx.createLinearGradient(0, 300, 0, 360);
+    mistGrad.addColorStop(0, 'rgba(180, 175, 198, 0)');
+    mistGrad.addColorStop(1, 'rgba(180, 175, 198, 0.24)');
+    ctx.fillStyle = mistGrad;
+    ctx.fillRect(0, 300, 640, 60);
 
     ctx.restore();
     rafId = requestAnimationFrame(render);
