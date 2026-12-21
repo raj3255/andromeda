@@ -2,12 +2,12 @@ import { RenderCache2D } from '../engine/RenderCache2D';
 import { Boss2D, Mimic2D, PlayerState2D } from './Entities2D';
 
 /**
- * Comic-Illustrated Hero, Spirit & Dark-Anime Villain Renderer:
- * - Hero #1 KAEL: Curly dark hair, round glasses, galaxy black turtleneck, unbuttoned denim jacket,
- *   olive cargo pants, tan lace-up boots, swirling violet-cyan hand singularity vortex (+ blade slash)
- * - Hero #2 VEX: Cyber-Valkyrie (exo-armor plates, cyan hip jet-thrusters, spinal reactor nodes, Twin Katanas)
+ * Rich Articulated Dark-Anime Cel-Painted Character & Villain Renderer:
+ * - Hero #1 KAEL: Astral Chrono-Knight (layered coat tails, pauldron, Cosmic Heart rings, Astral Greatsaber)
+ * - Hero #2 VEX: Cyber-Valkyrie (exo-armor plates, cyan hip jet-thrusters, spinal reactor nodes, Twin Reverse Katanas)
  * - Full-Body Glass Spherical Omni-Reflect Bubble Shield (`drawCosmicBubbleShield2D`) enclosing Kael & Kary
- * - KARY: Fluffy twin-winged green-and-cream Continuum Spirit bird leaving golden stardust
+ * - KARY: Green-and-cream Continuum Spirit bird (`drawKary2D`)
+ * - 3 Villain Archetypes & 4-Armed 3-Phase Hollow Stalker Boss
  */
 export function drawKael2D(
   ctx: CanvasRenderingContext2D,
@@ -17,7 +17,7 @@ export function drawKael2D(
   firing: boolean
 ): void {
   drawDashAfterimages(ctx, p, camX);
-  drawVerletCloth(ctx, p, camX, '#2e4e76', '#4d76a6');
+  drawVerletCloth(ctx, p, camX, '#21426d', '#e8c468');
 
   const sx = p.x - camX;
   const sy = p.y;
@@ -37,37 +37,19 @@ export function drawKael2D(
   ctx.rotate(lean);
 
   const runSwing = p.grounded && Math.abs(p.vx) > 25 ? Math.sin(p.walkPhase) : 0;
-  const airKnee = p.grounded ? 0 : 0.46;
+  const airKnee = p.grounded ? 0 : 0.48;
 
   ctx.save();
   ctx.scale(p.facing, 1);
 
-  // Articulated olive-charcoal cargo pants & tan lace-up trail boots
-  drawKaelCargoLeg(ctx, -4, -46, -runSwing * 0.56 - airKnee * 0.38, runSwing > 0 ? 0.5 : 0.24 + airKnee, false);
-  drawKaelCargoLeg(ctx, 4, -46, runSwing * 0.56 + airKnee * 0.28, runSwing < 0 ? 0.5 : 0.24 + airKnee, true);
+  // Articulated 2-bone legs with knee greaves
+  drawArticulatedLeg(ctx, -4, -46, -runSwing * 0.58 - airKnee * 0.4, runSwing > 0 ? 0.52 : 0.25 + airKnee, false, '#202636', '#5c3c24');
+  drawArticulatedLeg(ctx, 4, -46, runSwing * 0.58 + airKnee * 0.3, runSwing < 0 ? 0.52 : 0.25 + airKnee, true, '#262d40', '#694429');
 
-  // Trailing Back Denim Arm + Relaxed Open Hand (behind torso)
-  ctx.save();
-  ctx.translate(-5, -83);
-  ctx.rotate(-0.28 - runSwing * 0.42);
-  ctx.fillStyle = '#2b496e';
-  ctx.strokeStyle = '#08070c';
-  ctx.lineWidth = 1.9;
-  ctx.beginPath();
-  ctx.roundRect(-3.8, 0, 7.6, 22, 3);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#e8b896';
-  ctx.beginPath();
-  ctx.ellipse(0, 26, 3.8, 4.8, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-
-  // Black Turtleneck Sweater Base + High Collar
-  ctx.fillStyle = '#151720';
-  ctx.strokeStyle = '#08070c';
-  ctx.lineWidth = 2.1;
+  // Dark Astral Trenchcoat Body & Torso
+  ctx.fillStyle = '#111423';
+  ctx.strokeStyle = '#07050f';
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
   ctx.moveTo(-12, -88);
   ctx.lineTo(13, -88);
@@ -77,283 +59,158 @@ export function drawKael2D(
   ctx.fill();
   ctx.stroke();
 
-  // High black turtleneck collar + crease
-  ctx.fillStyle = '#11131b';
-  ctx.beginPath();
-  ctx.roundRect(-4.5, -96, 10, 9, 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // Cosmic Heart: Glowing Golden-White Spiral Galaxy on chest
-  RenderCache2D.drawGlow(ctx, 'gold', 3, -68, 21, 0.94);
-  ctx.save();
-  ctx.translate(3, -68);
-  ctx.rotate(elapsed * 2.8);
-  ctx.fillStyle = '#fff9e4';
-  ctx.beginPath();
-  ctx.arc(0, 0, 3.4, 0, Math.PI * 2);
-  ctx.fill();
-  for (let arm = 0; arm < 2; arm++) {
-    ctx.rotate(Math.PI);
-    ctx.strokeStyle = '#ffd479';
-    ctx.lineWidth = 1.7;
-    ctx.beginPath();
-    ctx.arc(2.4, 0, 5.2, -0.3, Math.PI * 0.95);
-    ctx.stroke();
-    ctx.strokeStyle = '#9fd0ff';
-    ctx.lineWidth = 1.15;
-    ctx.beginPath();
-    ctx.arc(3.8, 0, 8.2, 0.2, Math.PI * 1.15);
-    ctx.stroke();
-  }
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(-7, -6, 1.4, 1.4);
-  ctx.fillRect(6, 5, 1.4, 1.4);
-  ctx.restore();
-
-  // Open Unbuttoned Blue Denim Jacket Panels (leaving chest galaxy exposed!)
-  ctx.fillStyle = '#355882';
-  ctx.strokeStyle = '#08070c';
-  ctx.lineWidth = 2.0;
-  // Back/left open jacket panel
-  ctx.beginPath();
-  ctx.moveTo(-14, -89);
-  ctx.lineTo(-4, -87);
-  ctx.lineTo(-5, -44);
-  ctx.lineTo(-16, -42);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  // Front/right unbuttoned lapel edge
-  ctx.beginPath();
-  ctx.moveTo(9, -88);
-  ctx.lineTo(14.5, -86);
-  ctx.lineTo(12.5, -44);
-  ctx.lineTo(8, -45);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Sunlit denim shoulder highlight & turned-down collar lapel + pocket flap
-  ctx.fillStyle = '#4f79a8';
+  // Golden constellation seam + armored pauldron
+  ctx.fillStyle = '#33619c';
   ctx.beginPath();
   ctx.moveTo(-14, -90);
   ctx.lineTo(-2, -86);
-  ctx.lineTo(-6, -77);
-  ctx.lineTo(-15, -82);
+  ctx.lineTo(-4, -44);
+  ctx.lineTo(-15, -42);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#213956';
-  ctx.fillRect(-13, -72, 6, 4);
 
-  // Utility belt over olive cargo waist
-  ctx.fillStyle = '#3b2b1d';
-  ctx.fillRect(-10, -49, 21, 4.5);
-  ctx.fillStyle = '#a8875a';
-  ctx.fillRect(2, -49, 4, 4.5);
+  ctx.fillStyle = '#d9b25f';
+  ctx.beginPath();
+  ctx.moveTo(-16, -92);
+  ctx.lineTo(-2, -88);
+  ctx.lineTo(-6, -80);
+  ctx.lineTo(-17, -84);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
 
-  // Sculpted Head: Warm skin, confident smirk, Round Glasses & Tousled Curly Dark-Brown Hair
+  // Swirling Multi-Ring Cosmic Heart over chest
+  RenderCache2D.drawGlow(ctx, 'gold', 3, -68, 19, 0.88);
   ctx.save();
-  ctx.translate(2, -101);
+  ctx.translate(3, -68);
+  ctx.rotate(elapsed * 3.1);
+  ctx.fillStyle = '#fff9df';
+  ctx.beginPath();
+  ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#ffd479';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, 7.5, 0, Math.PI * 1.45);
+  ctx.stroke();
+  ctx.strokeStyle = '#b66cff';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.arc(0, 0, 10.5, Math.PI, Math.PI * 2.2);
+  ctx.stroke();
+  ctx.restore();
 
-  ctx.fillStyle = '#c79270';
-  ctx.fillRect(-3.5, 6, 7, 8);
+  // Utility sash & gold buckle
+  ctx.fillStyle = '#4e311d';
+  ctx.fillRect(-10, -49, 21, 5);
+  ctx.fillStyle = '#ffd479';
+  ctx.fillRect(1, -49, 5, 5);
 
-  ctx.fillStyle = '#e8b896';
-  ctx.strokeStyle = '#08070c';
-  ctx.lineWidth = 1.9;
+  // Sculpted 8-Head Anime Head, Glasses & Curly Dark Hair
+  ctx.save();
+  ctx.translate(2, -100);
+  ctx.fillStyle = '#dca27a';
+  ctx.fillRect(-3.5, 6, 7, 10);
+
+  ctx.strokeStyle = '#07050f';
+  ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(-8, -11);
   ctx.lineTo(8, -11);
   ctx.lineTo(10, 0);
-  ctx.lineTo(6, 9);
-  ctx.lineTo(-3, 9);
-  ctx.lineTo(-8.5, 2);
+  ctx.lineTo(5, 9);
+  ctx.lineTo(-4, 9);
+  ctx.lineTo(-9, 1);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Expressive anime eye, brow & slight confident smirk
   ctx.fillStyle = '#18100d';
-  ctx.fillRect(3.5, -2.5, 4, 2.6);
+  ctx.fillRect(4, -2.5, 4, 2.5);
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(5.6, -2.5, 1.5, 1.2);
-  ctx.strokeStyle = '#1d120f';
-  ctx.lineWidth = 1.3;
+  ctx.fillRect(6, -2.5, 1.5, 1.2);
+
+  // Rim-lit round glasses + subtle cyan glint
+  ctx.strokeStyle = '#e8f3ff';
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.moveTo(2.5, -5.5);
-  ctx.lineTo(8.5, -5);
-  ctx.moveTo(3, 5.2);
-  ctx.quadraticCurveTo(6.2, 5.8, 7.6, 4.4);
+  ctx.arc(5.5, -1.5, 4.3, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(1.2, -1.5);
+  ctx.lineTo(-5, -2.5);
   ctx.stroke();
 
-  // Round Silver-Blue Glasses + Glass Reflection Glint
-  ctx.fillStyle = 'rgba(150, 218, 255, 0.24)';
-  ctx.strokeStyle = '#d8eeff';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(5.5, -1.4, 4.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 1.0;
-  ctx.beginPath();
-  ctx.moveTo(2.6, -3.6);
-  ctx.lineTo(5.0, -1.2);
-  ctx.stroke();
-  ctx.strokeStyle = '#b4cde0';
-  ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  ctx.moveTo(1.0, -1.6);
-  ctx.lineTo(-4.5, -2.4);
-  ctx.stroke();
-
-  // Fluffy Multi-Curl Dark-Brown Hair + Messy Forehead Curls
-  ctx.fillStyle = '#221714';
-  ctx.strokeStyle = '#08060a';
+  ctx.fillStyle = '#1c1311';
+  ctx.strokeStyle = '#07050f';
   ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.moveTo(-10, 5);
-  ctx.quadraticCurveTo(-15, -1, -13, -7);
-  ctx.quadraticCurveTo(-13, -14, -7, -15);
-  ctx.quadraticCurveTo(-4, -20, 2, -18);
-  ctx.quadraticCurveTo(8, -20, 12, -14);
-  ctx.quadraticCurveTo(16, -9, 12, -5);
-  ctx.quadraticCurveTo(7, -9, 4, -4);
-  ctx.quadraticCurveTo(0, -8, -3, -3);
-  ctx.quadraticCurveTo(-6, -2, -6, 5);
+  ctx.moveTo(-11, 5);
+  ctx.lineTo(-14, -5);
+  ctx.lineTo(-9, -12);
+  ctx.lineTo(-3, -18);
+  ctx.lineTo(4, -15);
+  ctx.lineTo(11, -14);
+  ctx.lineTo(13, -6);
+  ctx.lineTo(6, -8);
+  ctx.lineTo(2, -4);
+  ctx.lineTo(-3, -6);
+  ctx.lineTo(-6, 4);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-
-  // Subtle warm dark-brown curl highlights
-  ctx.strokeStyle = '#3d2a23';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.arc(-5, -12, 4, Math.PI * 1.1, Math.PI * 1.85);
-  ctx.arc(4, -13, 4.5, Math.PI * 1.2, Math.PI * 1.9);
-  ctx.stroke();
-
   ctx.restore();
 
-  ctx.restore(); // undo facing flip before world-aimed Denim Casting Arm + Singularity Vortex
+  ctx.restore(); // undo facing flip before world-aimed Astral Greatsaber arm
 
-  // Outstretched Denim Casting Arm + Swirling Violet-Cyan Singularity Vortex & Lightning
+  // Astral Starlight Greatsaber + Aiming Casting Arm
   ctx.save();
-  ctx.translate(0, -78);
+  ctx.translate(0, -76);
   const swingOff = p.plungeActive
     ? 0
     : p.slashArcTimer > 0
       ? (p.meleeComboStep === 1 ? -1.15 : 1.05) * p.facing
-      : 0;
-  const armAng = p.plungeActive ? Math.PI * 0.5 : p.aimAngle + swingOff;
-  ctx.rotate(armAng);
+      : -0.32 * p.facing;
+  const saberAng = p.plungeActive ? Math.PI * 0.5 : p.aimAngle + swingOff;
+  ctx.rotate(saberAng);
 
-  // Blue Denim Sleeve + Top Highlight + Rolled Cuff
-  ctx.fillStyle = '#385d8a';
-  ctx.strokeStyle = '#08070c';
-  ctx.lineWidth = 1.9;
+  // Gauntlet sleeve & forearm
+  ctx.fillStyle = '#33619c';
+  ctx.strokeStyle = '#07050f';
+  ctx.lineWidth = 2;
+  ctx.fillRect(-2, -4, 16, 8);
+  ctx.strokeRect(-2, -4, 16, 8);
+  ctx.fillStyle = '#dca27a';
+  ctx.fillRect(14, -3, 12, 6);
+  ctx.strokeRect(14, -3, 12, 6);
+
+  // Hilt & Crossguard
+  ctx.fillStyle = '#ffd479';
+  ctx.fillRect(23, -10, 4, 20);
+  ctx.strokeRect(23, -10, 4, 20);
+
+  // Luminous Astral Greatsaber Blade
+  const bladeLen = p.slashArcTimer > 0 || p.plungeActive ? 74 : 56;
+  RenderCache2D.drawGlow(ctx, p.phantomEdgeTimer > 0 ? 'gold' : 'cyan', 28 + bladeLen * 0.5, 0, 22, 0.65);
+  ctx.fillStyle = p.phantomEdgeTimer > 0 ? '#fff5c4' : '#c8f8ff';
+  ctx.strokeStyle = '#4ec4ff';
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.roundRect(-2, -4.4, 21, 8.8, 3);
+  ctx.moveTo(27, -4.5);
+  ctx.lineTo(27 + bladeLen - 12, -3.5);
+  ctx.lineTo(27 + bladeLen, 0);
+  ctx.lineTo(27 + bladeLen - 12, 3.5);
+  ctx.lineTo(27, 4.5);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#517cad';
-  ctx.fillRect(1, -3.4, 15, 2.5);
-  ctx.fillStyle = '#243e5e';
-  ctx.fillRect(15, -4.8, 4.5, 9.6);
-  ctx.strokeRect(15, -4.8, 4.5, 9.6);
 
-  // Open Casting Hand reaching toward the vortex
-  ctx.fillStyle = '#e8b896';
-  ctx.beginPath();
-  ctx.roundRect(19, -3.4, 8.5, 6.8, 2.5);
-  ctx.fill();
-  ctx.stroke();
-  // Splayed casting fingers
-  ctx.strokeStyle = '#08070c';
-  ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  ctx.moveTo(27, -2.5);
-  ctx.lineTo(31, -5.2);
-  ctx.moveTo(27.5, 0);
-  ctx.lineTo(32, 0.2);
-  ctx.moveTo(27, 2.5);
-  ctx.lineTo(30.5, 5.2);
-  ctx.stroke();
-
-  // Swirling Dark-Core Violet-Cyan Singularity Vortex + Crackling Lightning at fingertips
-  const vx = 35;
-  const vortexScale = firing || p.slashArcTimer > 0 ? 1.24 : 1.0;
-  RenderCache2D.drawGlow(ctx, 'violet', vx, 0, 27 * vortexScale, 0.88);
-  RenderCache2D.drawGlow(ctx, 'cyan', vx, 0, 20 * vortexScale, 0.78);
-
-  ctx.save();
-  ctx.translate(vx, 0);
-  ctx.scale(vortexScale, vortexScale);
-  ctx.rotate(elapsed * 7.5);
-  ctx.fillStyle = '#060210';
-  ctx.beginPath();
-  ctx.arc(0, 0, 7.2, 0, Math.PI * 2);
-  ctx.fill();
-
-  for (let s = 0; s < 3; s++) {
-    ctx.rotate((Math.PI * 2) / 3);
-    ctx.strokeStyle = '#6ef3ff';
-    ctx.lineWidth = 1.9;
-    ctx.beginPath();
-    ctx.arc(0, 0, 10.5, 0.1, 1.8);
-    ctx.stroke();
-    ctx.strokeStyle = '#c074ff';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, 14.5, 0.7, 2.3);
-    ctx.stroke();
+  if (firing) {
+    RenderCache2D.drawGlow(ctx, 'gold', 30, 0, 18, 0.85);
   }
   ctx.restore();
 
-  // Crackling radial lightning bolts flickering from the vortex
-  const boltTick = Math.floor(elapsed * 18);
-  for (let b = 0; b < 4; b++) {
-    const ba = (b * Math.PI) / 2 + Math.sin(boltTick * 1.9 + b) * 0.6;
-    const len = 18 + ((boltTick + b * 5) % 16);
-    const mx = vx + Math.cos(ba + 0.25) * (len * 0.52);
-    const my = Math.sin(ba + 0.25) * (len * 0.52);
-    const ex = vx + Math.cos(ba) * len;
-    const ey = Math.sin(ba) * len;
-
-    ctx.strokeStyle = b % 2 === 0 ? 'rgba(138, 240, 255, 0.85)' : 'rgba(198, 128, 255, 0.85)';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(vx + Math.cos(ba) * 6, Math.sin(ba) * 6);
-    ctx.lineTo(mx, my);
-    ctx.lineTo(ex, ey);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
-  }
-
-  // Blazing Astral Singularity Blade projecting from vortex on melee slashes & plunge!
-  if (p.slashArcTimer > 0 || p.plungeActive) {
-    const bladeLen = 74;
-    RenderCache2D.drawGlow(ctx, p.phantomEdgeTimer > 0 ? 'gold' : 'cyan', vx + bladeLen * 0.5, 0, 24, 0.72);
-    ctx.fillStyle = p.phantomEdgeTimer > 0 ? '#fff5c4' : '#e6fcff';
-    ctx.strokeStyle = p.phantomEdgeTimer > 0 ? '#ffd479' : '#7b5cff';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(vx + 6, -5);
-    ctx.lineTo(vx + bladeLen - 12, -3.5);
-    ctx.lineTo(vx + bladeLen, 0);
-    ctx.lineTo(vx + bladeLen - 12, 3.5);
-    ctx.lineTo(vx + 6, 5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  ctx.restore();
   ctx.restore();
 }
 
@@ -516,82 +373,6 @@ export function drawVex2D(
   ctx.restore();
 }
 
-function drawKaelCargoLeg(
-  ctx: CanvasRenderingContext2D,
-  hipX: number,
-  hipY: number,
-  thighAngle: number,
-  kneeBend: number,
-  isFront: boolean
-): void {
-  const legFill = isFront ? '#383d36' : '#2c302a';
-  ctx.save();
-  ctx.translate(hipX, hipY);
-  ctx.rotate(thighAngle);
-
-  ctx.fillStyle = legFill;
-  ctx.strokeStyle = '#08070c';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(-4.8, 0);
-  ctx.lineTo(4.8, 0);
-  ctx.lineTo(4.2, 22);
-  ctx.lineTo(-4.0, 22);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Sunlit cargo thigh crease + stitched cargo pocket flap (zero knee armor)
-  if (isFront) {
-    ctx.fillStyle = '#4a5047';
-    ctx.fillRect(0.5, 2, 3, 16);
-    ctx.fillStyle = '#2d322b';
-    ctx.fillRect(-3.5, 7, 7, 8);
-    ctx.strokeRect(-3.5, 7, 7, 8);
-  }
-
-  ctx.translate(0, 21);
-  ctx.rotate(kneeBend);
-  ctx.fillStyle = legFill;
-  ctx.beginPath();
-  ctx.moveTo(-4.0, 0);
-  ctx.lineTo(4.0, 0);
-  ctx.lineTo(3.4, 17);
-  ctx.lineTo(-3.4, 17);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Tan lace-up trail boot + lugged sole + lace cross-ticks
-  ctx.fillStyle = '#855c37';
-  ctx.beginPath();
-  ctx.moveTo(-4, 13);
-  ctx.lineTo(4, 13);
-  ctx.lineTo(8.5, 19);
-  ctx.lineTo(8.5, 24);
-  ctx.lineTo(-4.5, 24);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#a5764b';
-  ctx.fillRect(2, 16, 4.5, 4);
-  ctx.fillStyle = '#3d2816';
-  ctx.fillRect(-4.5, 22.5, 13, 3);
-  ctx.strokeStyle = '#2a180c';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(0, 14.5);
-  ctx.lineTo(3.5, 14.5);
-  ctx.moveTo(0.5, 16.5);
-  ctx.lineTo(4, 16.5);
-  ctx.moveTo(1, 18.5);
-  ctx.lineTo(4.5, 18.5);
-  ctx.stroke();
-
-  ctx.restore();
-}
-
 export function drawCosmicBubbleShield2D(
   ctx: CanvasRenderingContext2D,
   p: PlayerState2D,
@@ -609,30 +390,20 @@ export function drawCosmicBubbleShield2D(
 
   ctx.drawImage(shieldCanvas, sx - drawSize * 0.5, sy - drawSize * 0.5, drawSize, drawSize);
 
-  // Crackling lightning arcs leaping from hero's hand vortex onto inner glass sphere wall
-  const handX = sx + Math.cos(p.aimAngle) * 35;
-  const handY = p.y - 78 + Math.sin(p.aimAngle) * 35;
-  const tick = Math.floor(elapsed * 16);
+  // Subtle curved electric rim arcs hugging the inner glass sphere wall
+  const tick = Math.floor(elapsed * 14);
   ctx.save();
   ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  for (let i = 0; i < 4; i++) {
-    const wallAng = p.aimAngle + (i - 1.5) * 1.15 + Math.sin(tick * 2.1 + i) * 0.25;
-    const wx = sx + Math.cos(wallAng) * (r - 5);
-    const wy = sy + Math.sin(wallAng) * (r - 5);
-    const midX = (handX + wx) * 0.5 + Math.sin(tick + i * 3) * 12;
-    const midY = (handY + wy) * 0.5 + Math.cos(tick + i * 2) * 12;
-
-    ctx.strokeStyle = p.hero === 'vex' ? 'rgba(255, 118, 172, 0.85)' : i % 2 === 0 ? '#8cf6ff' : '#c37aff';
-    ctx.lineWidth = 2.8;
+  for (let i = 0; i < 3; i++) {
+    const a0 = p.aimAngle + i * ((Math.PI * 2) / 3) + Math.sin(tick * 1.3 + i * 2) * 0.35;
+    ctx.strokeStyle = p.hero === 'vex' ? 'rgba(255, 118, 172, 0.72)' : i % 2 === 0 ? 'rgba(140, 246, 255, 0.78)' : 'rgba(195, 122, 255, 0.72)';
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.moveTo(handX, handY);
-    ctx.lineTo(midX, midY);
-    ctx.lineTo(wx, wy);
+    ctx.arc(sx, sy, r - 4, a0, a0 + 0.55);
     ctx.stroke();
 
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 0.9;
     ctx.stroke();
   }
 
@@ -771,24 +542,19 @@ export function drawKary2D(
 ): void {
   if (p.karyTrail.length >= 2) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 224, 130, 0.36)';
-    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = 'rgba(255, 226, 130, 0.45)';
+    ctx.lineWidth = 3;
     ctx.beginPath();
     p.karyTrail.forEach((pt, i) =>
       i === 0 ? ctx.moveTo(pt.x - camX, pt.y) : ctx.lineTo(pt.x - camX, pt.y)
     );
     ctx.stroke();
-    ctx.fillStyle = '#fff2ba';
-    for (let i = 0; i < p.karyTrail.length; i += 2) {
-      const pt = p.karyTrail[i];
-      ctx.fillRect(pt.x - camX + ((i % 3) - 1) * 4, pt.y + ((i % 2) * 4 - 2), 2.2, 2.2);
-    }
     ctx.restore();
   }
 
   const sx = p.karyX - camX;
   const sy = p.karyY;
-  const flap = Math.sin(elapsed * (p.karySwoopTimer > 0 ? 22 : 11)) * 0.55;
+  const flap = Math.sin(elapsed * (p.karySwoopTimer > 0 ? 25 : 12)) * 0.65;
 
   ctx.save();
   ctx.translate(sx, sy);
@@ -796,122 +562,70 @@ export function drawKary2D(
 
   RenderCache2D.drawGlow(ctx, 'gold', 0, 0, 26, 0.52);
 
-  // Back spread feathered wing (layered sage-green + cream feather tips)
-  ctx.save();
-  ctx.translate(3, -3);
-  ctx.rotate(-0.42 - flap * 0.75);
-  ctx.fillStyle = '#6cae84';
-  ctx.strokeStyle = '#15291d';
-  ctx.lineWidth = 1.6;
+  ctx.fillStyle = '#5ea67b';
+  ctx.strokeStyle = '#122419';
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.moveTo(0, 2);
-  ctx.quadraticCurveTo(10, -18, 22, -16);
-  ctx.quadraticCurveTo(18, -5, 11, 2);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#e8edd2';
-  ctx.beginPath();
-  ctx.moveTo(10, -12);
-  ctx.quadraticCurveTo(21, -17, 22, -14);
-  ctx.lineTo(14, -5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-
-  // Fluffy green tail feathers
-  ctx.fillStyle = '#6cae84';
-  ctx.strokeStyle = '#15291d';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(-10, 2);
-  ctx.lineTo(-24, -4);
-  ctx.lineTo(-19, 4);
-  ctx.lineTo(-24, 9);
+  ctx.moveTo(-8, 2);
+  ctx.lineTo(-26, -6);
+  ctx.lineTo(-20, 4);
+  ctx.lineTo(-25, 8);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Cute tucked orange-tan feet
-  ctx.strokeStyle = '#d6884c';
-  ctx.lineWidth = 2;
+  ctx.fillStyle = '#f8f0d6';
   ctx.beginPath();
-  ctx.moveTo(-2, 8);
-  ctx.lineTo(-4, 14);
-  ctx.moveTo(4, 8);
-  ctx.lineTo(3, 14);
-  ctx.stroke();
-
-  // Plump cream belly & cheek patch
-  ctx.fillStyle = '#f6f1db';
-  ctx.strokeStyle = '#15291d';
-  ctx.lineWidth = 1.7;
-  ctx.beginPath();
-  ctx.ellipse(0, 1, 14, 10.5, -0.1, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, 14, 9.5, -0.15, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Sage-green head cap + cute top feather tuft
-  ctx.fillStyle = '#6cae84';
+  ctx.fillStyle = '#5ea67b';
   ctx.beginPath();
-  ctx.moveTo(-13, -1);
-  ctx.quadraticCurveTo(0, -16, 13.5, -4);
-  ctx.quadraticCurveTo(5, 0, 2, -5);
-  ctx.quadraticCurveTo(-5, 2, -13, -1);
+  ctx.moveTo(-12, -2);
+  ctx.quadraticCurveTo(0, -14, 13, -4);
+  ctx.lineTo(3, 1);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.moveTo(0, -11);
-  ctx.lineTo(-4, -18);
-  ctx.lineTo(5, -12);
+  ctx.moveTo(2, -10);
+  ctx.lineTo(-5, -18);
+  ctx.lineTo(6, -11);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Big glossy anime eye + twin catchlights + open happy coral-orange beak
-  ctx.fillStyle = '#141820';
+  ctx.fillStyle = '#151822';
   ctx.beginPath();
-  ctx.arc(7.5, -3.5, 2.9, 0, Math.PI * 2);
+  ctx.arc(7, -3, 2.6, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(8.4, -4.4, 1.1, 0, Math.PI * 2);
-  ctx.arc(6.8, -2.6, 0.55, 0, Math.PI * 2);
+  ctx.arc(7.8, -3.8, 1, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#e07c50';
+  ctx.fillStyle = '#ffa638';
   ctx.beginPath();
-  ctx.moveTo(12, -3.5);
-  ctx.lineTo(20.5, -1.5);
-  ctx.lineTo(14.5, 0.5);
-  ctx.lineTo(19, 2.5);
+  ctx.moveTo(12, -3);
+  ctx.lineTo(21, -0.5);
   ctx.lineTo(12, 2.5);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Front spread layered feathered wing
   ctx.save();
-  ctx.translate(-3, -1);
+  ctx.translate(-2, -1);
   ctx.rotate(flap);
-  ctx.fillStyle = '#6cae84';
+  ctx.fillStyle = '#73be91';
   ctx.beginPath();
-  ctx.moveTo(4, 2);
-  ctx.quadraticCurveTo(-12, -16, -24, -12);
-  ctx.quadraticCurveTo(-20, -3, -12, 2);
-  ctx.quadraticCurveTo(-17, 4, -8, 6);
+  ctx.moveTo(4, 0);
+  ctx.lineTo(-18, -10);
+  ctx.lineTo(-14, 4);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#e8edd2';
-  ctx.beginPath();
-  ctx.moveTo(-12, -10);
-  ctx.quadraticCurveTo(-22, -13, -22, -8);
-  ctx.lineTo(-14, -1);
-  ctx.closePath();
-  ctx.fill();
   ctx.restore();
 
   ctx.restore();

@@ -61,8 +61,8 @@ const game = new ArenaGame2D(canvas, shell.sfx, {
   onHeroChanged: (hero) => {
     btnHeroKael.classList.toggle('active', hero === 'kael');
     btnHeroVex.classList.toggle('active', hero === 'vex');
-    heroLabelName.textContent = hero === 'vex' ? 'VEX // VALKYRIE' : 'KAEL // COSMIC HEART';
-    slotFireName.textContent = hero === 'vex' ? 'Katanas' : 'Vortex';
+    heroLabelName.textContent = hero === 'vex' ? 'VEX // VALKYRIE' : 'KAEL // KNIGHT';
+    slotFireName.textContent = hero === 'vex' ? 'Katanas' : 'Saber';
   },
   onShardChange: (runShards) => {
     updateState((s) => {

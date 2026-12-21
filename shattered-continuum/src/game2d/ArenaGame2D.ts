@@ -149,7 +149,6 @@ export class ArenaGame2D {
   private renderOffsetY = 0;
   private renderDpr = 1;
   private fireHeld = false;
-  private mobileMoveX = 0;
 
   private commsLines: string[] = [];
   private lastHud = {
@@ -200,7 +199,6 @@ export class ArenaGame2D {
   private elSlotFreeze = document.getElementById('slot-freeze')!;
   private elSlotChirp = document.getElementById('slot-chirp');
   private elSlotNova = document.getElementById('slot-nova')!;
-  private elMobile = document.getElementById('mobile-controls')!;
 
   constructor(canvas: HTMLCanvasElement, sfx: SoundFX, callbacks: ArenaCallbacks) {
     this.canvas = canvas;
@@ -221,7 +219,6 @@ export class ArenaGame2D {
     this.keys.clear();
     this.fireHeld = false;
     this.shieldHeld = false;
-    this.mobileMoveX = 0;
   }
 
   private bindInput(): void {
@@ -306,68 +303,17 @@ export class ArenaGame2D {
         this.shieldHeld = false;
       }
     });
-
-    if (window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) {
-      this.elMobile.classList.remove('hidden');
-      const leftBtn = document.getElementById('m-left');
-      const rightBtn = document.getElementById('m-right');
-      leftBtn?.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        this.mobileMoveX = -1;
-      });
-      leftBtn?.addEventListener('touchend', () => (this.mobileMoveX = 0));
-      rightBtn?.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        this.mobileMoveX = 1;
-      });
-      rightBtn?.addEventListener('touchend', () => (this.mobileMoveX = 0));
-
-      this.elMobile.querySelectorAll<HTMLButtonElement>('.m-act').forEach((btn) => {
-        const act = btn.dataset.action;
-        btn.addEventListener('touchstart', (e) => {
-          e.preventDefault();
-          if (!this.active || this.paused) return;
-          if (act === 'jump') {
-            this.player.jumpBufferTimer = 0.14;
-            this.player.jumpHeld = true;
-          }
-          if (act === 'dash') this.triggerDash();
-          if (act === 'shield') {
-            this.activateShieldOrParry();
-            this.shieldHeld = true;
-          }
-          if (act === 'freeze') this.castTimeFreeze();
-          if (act === 'chirp') this.activateShieldOrParry();
-          if (act === 'nova') this.castSupernovaStrike();
-          if (act === 'swap') this.swapHero();
-          if (act === 'fire') {
-            this.fireHeld = true;
-            this.tryPrimaryAttack();
-          }
-        });
-        btn.addEventListener('touchend', () => {
-          if (act === 'fire') this.fireHeld = false;
-          if (act === 'jump') this.player.jumpHeld = false;
-          if (act === 'shield') this.shieldHeld = false;
-        });
-      });
-    }
   }
 
   private syncViewportMetrics(): void {
-    const dpr = 1;
-    const vw = Math.max(320, window.innerWidth || 1280);
-    const vh = Math.max(240, window.innerHeight || 720);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    const vw = Math.max(640, window.innerWidth || 1280);
+    const vh = Math.max(480, window.innerHeight || 720);
     const aspect = vw / vh;
 
-    // Responsive logical view frustum matching the user's window aspect (ZERO edge crop!)
-    if (aspect >= 1.22) {
-      this.viewH = 720;
-      this.viewW = Math.min(1680, Math.round(720 * aspect));
-    } else {
-      this.viewW = 920;
-      this.viewH = Math.min(1150, Math.round(920 / Math.max(0.55, aspect)));
-    }
+    // Desktop widescreen framing
+    this.viewH = 720;
+    this.viewW = Math.max(1120, Math.min(1600, Math.round(720 * aspect)));
 
     const cw = Math.floor(vw * dpr);
     const ch = Math.floor(vh * dpr);
@@ -1681,8 +1627,7 @@ export class ArenaGame2D {
 
     const moveAxis =
       (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) -
-      (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0) +
-      this.mobileMoveX;
+      (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0);
     const clampedMove = Math.max(-1, Math.min(1, moveAxis));
     const maxSpeed = (this.player.hero === 'vex' ? 475 : 445) + this.upgrades.gravityBootsLevel * 40;
 
@@ -2554,9 +2499,9 @@ export class ArenaGame2D {
 
   private render(dt: number, interpAlpha: number): void {
     const ctx = this.ctx;
-    const dpr = 1;
-    const vw = Math.max(320, window.innerWidth || 1280);
-    const vh = Math.max(240, window.innerHeight || 720);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    const vw = Math.max(640, window.innerWidth || 1280);
+    const vh = Math.max(480, window.innerHeight || 720);
     const cw = Math.floor(vw * dpr);
     const ch = Math.floor(vh * dpr);
     if (this.canvas.width !== cw || this.canvas.height !== ch) {

@@ -9,7 +9,7 @@ andromeda/
 ├── .gitignore                   # Excludes node_modules/, dist/, logs & OS metadata
 ├── README.md                    # GitHub repository overview & quick-start guide
 ├── PROJECT_FILES_GUIDE.md       # Workspace guide documenting every folder and file
-├── reference-media/             # Original reference .jpg/.mp4 media + hollow_stalker_villain_ref.jpg + kael_shield_comic_ref.jpg
+├── reference-media/             # Original reference .jpg/.mp4 media + hollow_stalker_villain_ref.jpg + kael_shield_comic_ref.jpg + astraea_comic_scene_ref.jpg
 └── shattered-continuum/         # Multi-page Vite + TypeScript CRT Terminal & 2D Game
     ├── README.md                # Multi-page tour guide, controls & run/build commands
     ├── package.json             # TypeScript & Vite dependencies
@@ -18,7 +18,7 @@ andromeda/
     ├── index.html               # 00 HUB — Fast terminal boot + 5 Visual Tour cards (live Omen & Finale feeds)
     ├── omen.html                # 01 OMEN — Midnight Dorm fracture video/still tour
     ├── anchor.html              # 02 ANCHOR — Kary star-map & interactive Beacon Frequency sync
-    ├── play.html                # 03 ASTRAEA-9 — Zero-modal playable 60Hz 2D game with In-World Video Rifts, Dual-Hero Swap (Kael & Vex), Boss & Endless Waves
+    ├── play.html                # 03 ASTRAEA-9 — Zero-modal desktop playable 60Hz 2D game with In-World Video Rifts, Dual-Hero Swap (Kael & Vex), Boss & Endless Waves
     ├── vespera.html             # 04 NEO-VESPERA — Multi-Reality Breach video, Web of Realities Radar & Upgrades
     ├── dossiers.html            # 05 DOSSIERS — 6 Character & Threat ASCII data sheets
     ├── public/
@@ -28,10 +28,11 @@ andromeda/
     │   └── tour/                # Text-free cohesive 16:9 dark-anime artwork blended into tour & sky backdrops
     │       ├── tour-dorm.jpg
     │       ├── tour-kary.jpg
-    │       └── tour-astraea.jpg
+    │       ├── tour-astraea.jpg
+    │       └── astraea-comic-bg.jpg # Painted 16:9 dark-anime cosmic backdrop for play.html
     └── src/
         ├── engine/
-        │   └── RenderCache2D.ts # Pre-baked glow stamps, hex dome, comic sky/moon/cliff tile & glass bubble shield caches
+        │   └── RenderCache2D.ts # Pre-baked glow stamps, hex dome, comic sky backdrop/cliff tile & glass bubble shield caches
         ├── levels/
         │   ├── astraea9.ldtk.json # LDtk-schema campaign geometry, moving platforms, geysers, checkpoints, crystals & video rifts
         │   └── LevelLoader.ts   # Typed LDtk JSON loader & rock profile pre-builder
@@ -52,10 +53,10 @@ andromeda/
         └── game2d/
             ├── Entities2D.ts    # HeroId, EnemyArchetype, Player (Shield/Plunge/PhantomEdge), FloorEruption, 3-Phase Boss types
             ├── DiegeticRift2D.ts# Offscreen 24fps crystal-masked video rift compositor (auto-pauses offscreen)
-            ├── World2D.ts       # Responsive-viewport Astraea-9 cliffs, Dorm 4B threshold, geysers, checkpoints & backdrop cache
-            ├── AnimeSprites2D.ts# Kael (denim/galaxy/vortex/bubble), Vex, Kary, Void Villains & 4-Armed Boss
+            ├── World2D.ts       # Desktop widescreen Astraea-9 cliffs, Dorm 4B threshold, geysers, checkpoints & painted backdrop
+            ├── AnimeSprites2D.ts# Kael (Astral Knight + Greatsaber + Bubble Shield), Vex, Kary, Void Villains & 4-Armed Boss
             ├── RiftBreachSequence.ts # Standalone 2D breach reference renderer
-            └── ArenaGame2D.ts   # Responsive 60Hz combat engine: Vortex/Sword, Plunge, Omni-Reflect Shield, Blade Clash & Endless Waves
+            └── ArenaGame2D.ts   # Desktop 60Hz combat engine: Greatsaber, Plunge, Omni-Reflect Shield, Blade Clash & Endless Waves
 ```
 
 ## Quick Start

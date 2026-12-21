@@ -19,8 +19,6 @@ export class World2D {
   private stars: { x: number; y: number; r: number; twinkle: number; color: string }[] = [];
   private mistClouds: { x: number; y: number; rx: number; speed: number }[] = [];
   private cinders: { x: number; y: number; vx: number; vy: number; r: number; color: string }[] = [];
-  private floatingBoulders: { x: number; y: number; r: number; rot: number; phase: number }[] = [];
-  private cliffButtes: { x: number; w: number; h: number }[] = [];
 
   constructor() {
     const palette = ['#ffffff', '#9ce6ff', '#ffdca8', '#d5a8ff'];
@@ -53,24 +51,6 @@ export class World2D {
         color: i % 3 === 0 ? '#5cecff' : i % 3 === 1 ? '#ff9d3b' : '#b66cff'
       });
     }
-
-    for (let i = 0; i < 18; i++) {
-      this.floatingBoulders.push({
-        x: 340 + i * 168 + (i % 3) * 24,
-        y: 195 + (i % 5) * 46,
-        r: 14 + (i % 4) * 6,
-        rot: (i * 0.7) % (Math.PI * 2),
-        phase: i * 1.15
-      });
-    }
-
-    for (let i = 0; i < 9; i++) {
-      this.cliffButtes.push({
-        x: 160 + i * 285,
-        w: 130 + (i % 3) * 44,
-        h: 128 + (i % 4) * 32
-      });
-    }
   }
 
   public getZoneName(x: number): string {
@@ -92,7 +72,7 @@ export class World2D {
     const w = viewW;
     const h = viewH;
 
-    // 1. Pre-baked offscreen Astraea-9 dark-anime sky (fills dynamic viewW x viewH cleanly!)
+    // 1. Pre-baked offscreen Astraea-9 painted comic-universe background plate
     RenderCache2D.drawAstraeaSkyBackdrop(ctx, camX, this.worldWidth, w, h);
 
     // Subtle atmospheric storm lightning flicker
@@ -104,19 +84,14 @@ export class World2D {
 
     for (const s of this.stars) {
       const sx = ((s.x - camX * 0.04) % w + w) % w;
-      const alpha = 0.4 + 0.52 * Math.sin(elapsed * 2.1 + s.twinkle);
+      const alpha = 0.25 + 0.45 * Math.sin(elapsed * 2.1 + s.twinkle);
       ctx.globalAlpha = alpha;
       ctx.fillStyle = s.color;
       ctx.fillRect(sx, s.y, s.r, s.r);
     }
     ctx.globalAlpha = 1;
 
-    // 2. Upper-Left Cosmic Singularity Vortex & Upper-Right Shattering Comic Moon
-    const bhScale = bossDefeated ? 0.72 : 1.0;
-    this.drawBlackHole(ctx, w * 0.14 - camX * 0.04, 88, 56 * bhScale, elapsed);
-    this.drawCollidingMoons(ctx, w * 0.78 - camX * 0.06, 205, elapsed, bossDefeated);
-
-    // 3. Dorm 4B Back Wall Framing in Zone 0 (x = 0..475)
+    // 2. Dorm 4B Back Wall Framing in Zone 0 (x = 0..475)
     const dormWallRight = 475 - camX;
     if (dormWallRight > 0) {
       ctx.fillStyle = '#090d1a';
@@ -139,7 +114,7 @@ export class World2D {
       }
     }
 
-    // 4. Gravity Surge upward distortion streaks
+    // 3. Gravity Surge upward distortion streaks
     if (gravitySurge) {
       ctx.save();
       ctx.strokeStyle = 'rgba(217, 167, 255, 0.22)';
@@ -155,161 +130,7 @@ export class World2D {
       ctx.restore();
     }
 
-    // 5. Layer 1: Far Stepped Comic Canyon Mesas (parallax 0.16)
-    ctx.fillStyle = '#282131';
-    ctx.strokeStyle = '#0a0810';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, h);
-    for (let sx = -40; sx <= w + 70; sx += 52) {
-      const sample = sx + camX * 0.16;
-      const step = Math.floor(sample / 145);
-      const ridge = 442 + ((step * 53) % 52) - 24 + (Math.sin(sample * 0.014) > 0.25 ? -22 : 10);
-      ctx.lineTo(sx, ridge);
-    }
-    ctx.lineTo(w, h);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Sunlit top mesa highlights
-    ctx.strokeStyle = '#3c3246';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    for (let sx = -40; sx <= w + 70; sx += 52) {
-      const sample = sx + camX * 0.16;
-      const step = Math.floor(sample / 145);
-      const ridge = 444 + ((step * 53) % 52) - 24 + (Math.sin(sample * 0.014) > 0.25 ? -22 : 10);
-      if (sx === -40) ctx.moveTo(sx, ridge);
-      else ctx.lineTo(sx, ridge);
-    }
-    ctx.stroke();
-
-    // 5B. Layer 2: Mid-Ground Chiseled Comic Cliff Buttes (parallax 0.34)
-    for (const butte of this.cliffButtes) {
-      const bx = ((butte.x - camX * 0.34) % 2565 + 2565) % 2565 - 160;
-      if (bx + butte.w < -40 || bx > w + 40) continue;
-      const topY = this.groundY - butte.h;
-      ctx.fillStyle = '#3a3140';
-      ctx.strokeStyle = '#09070d';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(bx, this.groundY + 10);
-      ctx.lineTo(bx + 18, topY + 24);
-      ctx.lineTo(bx + 32, topY);
-      ctx.lineTo(bx + butte.w - 28, topY + 6);
-      ctx.lineTo(bx + butte.w - 8, topY + 34);
-      ctx.lineTo(bx + butte.w, this.groundY + 10);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Right-side shadow face + top sunlit plateau rim
-      ctx.fillStyle = '#1f1924';
-      ctx.beginPath();
-      ctx.moveTo(bx + butte.w * 0.58, topY + 4);
-      ctx.lineTo(bx + butte.w - 28, topY + 6);
-      ctx.lineTo(bx + butte.w - 8, topY + 34);
-      ctx.lineTo(bx + butte.w, this.groundY + 10);
-      ctx.lineTo(bx + butte.w * 0.62, this.groundY + 10);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = '#574a55';
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.moveTo(bx + 32, topY + 2);
-      ctx.lineTo(bx + butte.w - 28, topY + 8);
-      ctx.stroke();
-
-      ctx.strokeStyle = '#09070d';
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.moveTo(bx + 36, topY + 22);
-      ctx.lineTo(bx + 44, topY + 66);
-      ctx.moveTo(bx + 54, topY + 30);
-      ctx.lineTo(bx + 62, topY + 72);
-      ctx.stroke();
-    }
-
-    // 5C. Floating 3D-Faceted Comic Boulders (parallax 0.55)
-    for (const b of this.floatingBoulders) {
-      const bx = ((b.x - camX * 0.55) % 3024 + 3024) % 3024 - 120;
-      if (bx < -40 || bx > w + 40) continue;
-      const by = b.y + Math.sin(elapsed * 1.45 + b.phase) * 9;
-      ctx.save();
-      ctx.translate(bx, by);
-      ctx.rotate(b.rot + Math.sin(elapsed * 0.6 + b.phase) * 0.08);
-      const r = b.r;
-      ctx.fillStyle = '#5d5058';
-      ctx.strokeStyle = '#08060c';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(-r, -r * 0.25);
-      ctx.lineTo(-r * 0.35, -r * 0.92);
-      ctx.lineTo(r * 0.72, -r * 0.65);
-      ctx.lineTo(r, r * 0.28);
-      ctx.lineTo(r * 0.22, r * 0.86);
-      ctx.lineTo(-r * 0.78, r * 0.58);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = '#2c252f';
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.1, -r * 0.1);
-      ctx.lineTo(r, r * 0.28);
-      ctx.lineTo(r * 0.22, r * 0.86);
-      ctx.lineTo(-r * 0.78, r * 0.58);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.3, -r * 0.4);
-      ctx.lineTo(r * 0.15, -r * 0.08);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 6. Chiseled Comic Stone Monolith Pillars
-    for (const pil of this.level.ruinPillars) {
-      const px = pil.x - camX * 0.72;
-      if (px < -100 || px > w + 100) continue;
-      ctx.save();
-      ctx.translate(px, pil.y);
-      ctx.rotate(pil.tilt);
-      ctx.fillStyle = '#352d3b';
-      ctx.strokeStyle = '#08060c';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(-22, 0);
-      ctx.lineTo(-15, -pil.h);
-      ctx.lineTo(4, -pil.h - 22);
-      ctx.lineTo(18, -pil.h + 10);
-      ctx.lineTo(24, 0);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = '#1d1823';
-      ctx.beginPath();
-      ctx.moveTo(4, -pil.h - 22);
-      ctx.lineTo(18, -pil.h + 10);
-      ctx.lineTo(24, 0);
-      ctx.lineTo(2, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.strokeStyle = 'rgba(92, 236, 255, 0.58)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, -24);
-      ctx.lineTo(0, -pil.h + 24);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 7. Distant Astraea Stellar Core Light Pillar
+    // 4. Distant Astraea Stellar Core Light Pillar
     const coreScreenX = this.level.stellarCoreX - camX;
     if (coreScreenX > -200 && coreScreenX < w + 200) {
       const alpha = bossDefeated ? 0.5 : 0.34;
@@ -317,96 +138,6 @@ export class World2D {
       ctx.fillStyle = bossDefeated ? 'rgba(110, 235, 255, 0.24)' : 'rgba(255, 215, 105, 0.22)';
       ctx.fillRect(coreScreenX - 24, 0, 48, this.groundY);
     }
-  }
-
-  private drawBlackHole(
-    ctx: CanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    r: number,
-    elapsed: number
-  ): void {
-    ctx.save();
-    ctx.translate(cx, cy);
-
-    RenderCache2D.drawGlow(ctx, 'violet', 0, 0, r * 2.55, 0.72);
-    RenderCache2D.drawGlow(ctx, 'gold', 0, 0, r * 1.65, 0.88);
-
-    ctx.strokeStyle = 'rgba(255, 224, 145, 0.72)';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.arc(0, -4, r * 1.14, Math.PI, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.save();
-    ctx.rotate(-0.22);
-    for (let ring = 0; ring < 3; ring++) {
-      ctx.strokeStyle =
-        ring === 0
-          ? 'rgba(255, 232, 150, 0.92)'
-          : ring === 1
-            ? 'rgba(255, 165, 68, 0.65)'
-            : 'rgba(170, 90, 255, 0.48)';
-      ctx.lineWidth = 10 - ring * 2.5;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r * (2.4 + ring * 0.36), r * (0.58 + ring * 0.08), 0, Math.PI, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    ctx.fillStyle = '#020107';
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 224, 130, 0.92)';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    ctx.save();
-    ctx.rotate(-0.22);
-    for (let ring = 0; ring < 3; ring++) {
-      ctx.strokeStyle =
-        ring === 0
-          ? 'rgba(255, 240, 175, 0.95)'
-          : ring === 1
-            ? 'rgba(255, 160, 62, 0.72)'
-            : 'rgba(165, 85, 255, 0.5)';
-      ctx.lineWidth = 11 - ring * 2.5;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r * (2.4 + ring * 0.36), r * (0.58 + ring * 0.08), 0, 0, Math.PI);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    ctx.fillStyle = '#332b45';
-    for (let i = 0; i < 8; i++) {
-      const a = elapsed * (0.38 + i * 0.05) + i * 0.7;
-      const rx = Math.cos(a) * r * (2.15 + (i % 3) * 0.4);
-      const ry = Math.sin(a) * r * 0.65 - rx * 0.2;
-      ctx.beginPath();
-      ctx.arc(rx, ry, 3.5 + (i % 3) * 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.restore();
-  }
-
-  private drawCollidingMoons(
-    ctx: CanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    elapsed: number,
-    calmed: boolean
-  ): void {
-    const moonCanvas = RenderCache2D.getComicMoonCanvas();
-    ctx.save();
-    ctx.translate(cx + (calmed ? 28 : 0), cy + (calmed ? -12 : 0));
-    ctx.drawImage(moonCanvas, -190, -190, 380, 380);
-    if (!calmed) {
-      const pulse = 0.52 + Math.sin(elapsed * 4.2) * 0.16;
-      RenderCache2D.drawGlow(ctx, 'gold', 78, 8, 68, pulse);
-    }
-    ctx.restore();
   }
 
   public drawForeground(
@@ -454,8 +185,8 @@ export class World2D {
           ctx.stroke();
         }
       } else if (p.kind !== 'ledge') {
-        // Fill deeper cliff base & blit 512x240 pre-inked comic stone slab tile across span
-        ctx.fillStyle = '#141018';
+        // Fill deeper cliff base & blit 512x240 dark-slate comic stone slab tile across span
+        ctx.fillStyle = '#0b0910';
         ctx.fillRect(0, 0, p.w, groundFillH);
         const tileH = Math.min(stoneTile.height, groundFillH);
         for (let tx = 0; tx < p.w; tx += stoneTile.width) {
@@ -463,22 +194,20 @@ export class World2D {
           const sliceW = Math.min(stoneTile.width, p.w - tx);
           ctx.drawImage(stoneTile, 0, 0, sliceW, tileH, tx, 0, sliceW, tileH);
         }
-        // Bold comic ink cliff drop-off outlines on left & right walls
-        ctx.strokeStyle = '#08060c';
+        ctx.strokeStyle = '#06050a';
         ctx.lineWidth = 3;
         ctx.strokeRect(0, 0, p.w, groundFillH);
       } else {
-        // Sculpted 3D-faceted comic rock floating ledge
-        ctx.fillStyle = '#3c333e';
-        ctx.strokeStyle = '#08060c';
+        // Dark-slate sculpted comic floating ledge matching painted background cliffs
+        ctx.fillStyle = '#262332';
+        ctx.strokeStyle = '#06050a';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
         p.jaggedProfile.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
         ctx.closePath();
         ctx.fill();
 
-        // Lower dark cliff shadow belly
-        ctx.fillStyle = '#1e1822';
+        ctx.fillStyle = '#15131d';
         ctx.beginPath();
         ctx.moveTo(p.w * 0.14, 16);
         ctx.lineTo(p.w * 0.86, 16);
@@ -487,13 +216,12 @@ export class World2D {
         ctx.closePath();
         ctx.fill();
 
-        // Sunlit top stone slab highlight
-        ctx.fillStyle = '#6b5b64';
+        ctx.fillStyle = '#383448';
         ctx.beginPath();
         ctx.moveTo(0, 0);
         ctx.lineTo(p.w, 0);
-        ctx.lineTo(p.w - 6, 10);
-        ctx.lineTo(6, 10);
+        ctx.lineTo(p.w - 6, 8);
+        ctx.lineTo(6, 8);
         ctx.closePath();
         ctx.fill();
 
@@ -502,13 +230,11 @@ export class World2D {
         ctx.closePath();
         ctx.stroke();
 
-        // Inked slab crack ticks
+        ctx.strokeStyle = 'rgba(92, 236, 255, 0.52)';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(p.w * 0.35, 1);
-        ctx.lineTo(p.w * 0.32, 16);
-        ctx.moveTo(p.w * 0.68, 1);
-        ctx.lineTo(p.w * 0.72, 14);
+        ctx.moveTo(4, 2);
+        ctx.lineTo(p.w - 4, 2);
         ctx.stroke();
       }
       ctx.restore();
@@ -618,23 +344,16 @@ export class World2D {
       }
     }
 
-    // 7. Billowing Earthy Comic Dust Plumes along rocky ground
+    // 7. Subtle pale grey-blue ground mist matching painted Astraea-9 canyon haze
     for (const m of this.mistClouds) {
       const mx = ((m.x + elapsed * m.speed) % this.worldWidth) - camX;
       if (mx < -160 || mx > viewW + 160) continue;
       const wx = mx + camX;
       if (wx < 480 || (wx > 1880 && wx < 3320)) continue;
 
-      ctx.fillStyle = 'rgba(42, 36, 46, 0.22)';
+      ctx.fillStyle = 'rgba(165, 180, 205, 0.13)';
       ctx.beginPath();
-      ctx.ellipse(mx, m.y + 4, m.rx * 0.92, 11, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = 'rgba(196, 184, 168, 0.22)';
-      ctx.beginPath();
-      ctx.ellipse(mx - m.rx * 0.34, m.y, m.rx * 0.42, 11, 0, 0, Math.PI * 2);
-      ctx.ellipse(mx, m.y - 4, m.rx * 0.52, 14, 0, 0, Math.PI * 2);
-      ctx.ellipse(mx + m.rx * 0.36, m.y + 1, m.rx * 0.38, 10, 0, 0, Math.PI * 2);
+      ctx.ellipse(mx, m.y, m.rx * 0.85, 12, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
