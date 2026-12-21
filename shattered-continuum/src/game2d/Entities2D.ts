@@ -1,5 +1,7 @@
 export type HeroId = 'kael' | 'vex';
 
+export type EnemyArchetype = 'stalker' | 'wraith' | 'weaver';
+
 export type MimicState2D = 'STALK' | 'FRACTURE' | 'LUNGE' | 'STUNNED';
 
 export interface UpgradeState {
@@ -33,12 +35,20 @@ export interface PlayerState2D {
   aimAngle: number;
   hp: number;
   maxHp: number;
+  shieldActive: boolean;
+  shieldEnergy: number;
+  maxShieldEnergy: number;
+  shieldParryTimer: number;
+  shieldRegenDelay: number;
+  shieldBrokenTimer: number;
   grounded: boolean;
   jumpHeld: boolean;
   jumpsLeft: number;
   maxJumps: number;
   coyoteTimer: number;
   jumpBufferTimer: number;
+  plungeActive: boolean;
+  phantomEdgeTimer: number;
   dashTimer: number;
   dashCooldown: number;
   tagCooldown: number;
@@ -103,8 +113,19 @@ export interface SlashFX2D {
   color: string;
 }
 
+export interface FloorEruption2D {
+  x: number;
+  y: number;
+  timer: number;      // Countdown telegraph before eruption
+  activeTimer: number;// Active pillar duration
+  width: number;
+  damage: number;
+  hitPlayer: boolean;
+}
+
 export interface Mimic2D {
   id: number;
+  archetype: EnemyArchetype;
   x: number;
   y: number;
   vx: number;
@@ -114,6 +135,10 @@ export interface Mimic2D {
   maxHp: number;
   stateTimer: number;
   attackCooldown: number;
+  guardTimer: number;     // Wraith defensive blade stance blocking frontal bolts
+  aegisHp: number;        // Weaver orbital barrier HP
+  maxAegisHp: number;
+  dashSlashTimer: number; // Wraith Iaido telegraph/lunge
   lungeTelegraph: number;
   lungeStrike: number;
   neckExtension: number;
@@ -126,7 +151,7 @@ export interface Mimic2D {
   crackPopTimer: number;
 }
 
-export type BossPattern2D = 'idle' | 'slam' | 'spiral' | 'laser';
+export type BossPattern2D = 'idle' | 'slam' | 'scythe' | 'spiral' | 'eruption' | 'laser' | 'clash';
 
 export interface Boss2D {
   active: boolean;
@@ -135,7 +160,9 @@ export interface Boss2D {
   y: number;
   hp: number;
   maxHp: number;
-  phase: 1 | 2;
+  phase: 1 | 2 | 3;
+  poise: number;
+  maxPoise: number;
   voidArmor: boolean;
   staggerTimer: number;
   supernovaReady: boolean;
@@ -147,6 +174,7 @@ export interface Boss2D {
   spearAngles: number[];
   pattern: BossPattern2D;
   patternTimer: number;
+  clashWindowTimer: number;
   laserSweepAngle: number;
   maskOffsetX: number;
   maskOffsetY: number;

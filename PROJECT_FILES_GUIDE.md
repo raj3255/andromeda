@@ -36,9 +36,9 @@ andromeda/
         │   ├── astraea9.ldtk.json # LDtk-schema campaign geometry, moving platforms, geysers, checkpoints, crystals & video rifts
         │   └── LevelLoader.ts   # Typed LDtk JSON loader & rock profile pre-builder
         ├── audio/
-        │   └── SoundFX.ts       # Web Audio API synth (ticks, chimes, bamboo crack, parry, supernova)
+        │   └── SoundFX.ts       # Web Audio API synth with pooled NoiseBuffer & cooldown throttling (sword, shield, parry, clash)
         ├── theme/
-        │   ├── terminal.css     # CRT scanlines, 4 Act themes, atmospheric tour blending, HUD comms log & hero tag pill
+        │   ├── terminal.css     # FOUC-free stylesheet, flex-wrap #hud-top-bar, poise/shield bars, CRT scanlines
         │   ├── TerminalState.ts # localStorage persistence (theme, CRT/SFX toggles, shards, upgrades)
         │   ├── TerminalShell.ts # Cracked-glass #bg-canvas (skipped on play.html), floating #top-bar, glitch & golden flash FX
         │   └── TourArtCanvas.ts # Live 16:9 animated 2D anime key-art canvases (Stalker & Neo-Vespera)
@@ -46,16 +46,16 @@ andromeda/
         │   ├── hubPage.ts       # index.html controller
         │   ├── omenPage.ts      # omen.html controller
         │   ├── anchorPage.ts    # anchor.html controller
-        │   ├── playPage.ts      # play.html controller (Dual-Hero UI, diegetic rift strip, [BOSS] & [RIFT FINALE])
+        │   ├── playPage.ts      # play.html controller (Dual-Hero UI, Shield/Poise bars, focus hygiene)
         │   ├── vesperaPage.ts   # vespera.html controller
         │   └── dossiersPage.ts  # dossiers.html controller
         └── game2d/
-            ├── Entities2D.ts    # HeroId, Player, MovingPlatforms, Checkpoints, Destructible Crystals, Mimics & Boss types
-            ├── DiegeticRift2D.ts# Jagged-glass in-world video rift compositor (`act1_video.mp4` & `rift_finale.mp4`)
-            ├── World2D.ts       # LDtk-driven Astraea-9 cliffs, Dorm 4B threshold, geysers, checkpoints & backdrop cache
-            ├── AnimeSprites2D.ts# 8-head cel-shaded Kael, Hero #2 Vex (Twin Blades), Kary, Mimics & Titan Boss
+            ├── Entities2D.ts    # HeroId, EnemyArchetype, Player (Shield/Plunge/PhantomEdge), FloorEruption, 3-Phase Boss types
+            ├── DiegeticRift2D.ts# Offscreen 24fps crystal-masked video rift compositor (auto-pauses offscreen)
+            ├── World2D.ts       # Responsive-viewport Astraea-9 cliffs, Dorm 4B threshold, geysers, checkpoints & backdrop cache
+            ├── AnimeSprites2D.ts# Astral Knight Kael, Cyber-Valkyrie Vex, Stalkers/Wraiths/Weavers & 4-Armed 3-Phase Boss
             ├── RiftBreachSequence.ts # Standalone 2D breach reference renderer
-            └── ArenaGame2D.ts   # Fixed 60Hz combat engine: Dual-Hero Tag-Swap, Bullet-Time, Stasis Spears & Endless Waves
+            └── ArenaGame2D.ts   # Responsive 60Hz combat engine: Sword, Plunge, Shield/Parry, Phantom Dodge, Blade Clash & Endless Waves
 ```
 
 ## Quick Start

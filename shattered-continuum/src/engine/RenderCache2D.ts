@@ -50,7 +50,7 @@ class RenderCacheManager {
   }
 
   private buildProceduralSkyBuffer(): void {
-    const w = 1440;
+    const w = 1680;
     const h = 720;
     const c = document.createElement('canvas');
     c.width = w;
@@ -159,7 +159,7 @@ class RenderCacheManager {
     astraeaImg.src = './tour/tour-astraea.jpg';
     astraeaImg.onload = () => {
       if (astraeaImg.naturalWidth <= 0) return;
-      const w = 1440;
+      const w = 1680;
       const h = 720;
       const c = document.createElement('canvas');
       c.width = w;
@@ -170,11 +170,11 @@ class RenderCacheManager {
         ctx.drawImage(this.proceduralSkyBuffer, 0, 0);
       }
 
-      // Sample ONLY the upper painted nebula/cosmos band (top 30%) so hero artwork never duplicates in sky
-      const srcH = Math.floor(astraeaImg.naturalHeight * 0.3);
+      // Sample ONLY the pure upper cosmic nebula strip (top 18%) so zero foreground silhouettes bleed in
+      const srcH = Math.floor(astraeaImg.naturalHeight * 0.18);
       ctx.save();
-      ctx.globalAlpha = 0.42;
-      ctx.drawImage(astraeaImg, 0, 0, astraeaImg.naturalWidth, srcH, 0, 0, w, 290);
+      ctx.globalAlpha = 0.4;
+      ctx.drawImage(astraeaImg, 0, 0, astraeaImg.naturalWidth, srcH, 0, 0, w, 210);
       ctx.restore();
 
       const grade = ctx.createLinearGradient(0, 140, 0, h);
@@ -225,16 +225,16 @@ class RenderCacheManager {
     ctx: CanvasRenderingContext2D,
     camX: number,
     worldWidth: number,
-    logicalW: number,
-    logicalH: number
+    viewW: number,
+    viewH: number
   ): void {
     this.init();
     const buf = this.gradedAstraeaSkyBuffer ?? this.proceduralSkyBuffer;
     if (!buf) return;
-    const extraW = buf.width - logicalW;
-    const t = Math.max(0, Math.min(1, camX / Math.max(1, worldWidth - logicalW)));
-    const sx = -t * extraW;
-    ctx.drawImage(buf, sx, 0, buf.width, logicalH);
+    const t = Math.max(0, Math.min(1, camX / Math.max(1, worldWidth - viewW)));
+    const drawW = Math.max(viewW, buf.width);
+    const sx = -t * (drawW - viewW);
+    ctx.drawImage(buf, sx, 0, drawW, Math.max(viewH, buf.height));
   }
 
   public getDormImage(): HTMLImageElement | null {

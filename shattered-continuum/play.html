@@ -4,97 +4,115 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>03 ASTRAEA-9 // Shattered Continuum</title>
+    <style>html,body{background:#0c0718;color:#d9a7ff;margin:0;padding:0;overflow:hidden;}</style>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Mono:wght@400;700&display=swap" />
+    <link rel="stylesheet" href="/src/theme/terminal.css" />
   </head>
   <body class="theme-astraea crt-on play-mode">
     <canvas id="game-canvas"></canvas>
 
     <section id="game-hud" class="hidden">
-      <div id="hud-comms" class="hud-chip">
-        <div class="hud-tag">REN // EARTH ANCHOR STREAM</div>
-        <div id="hud-comms-text"></div>
-      </div>
+      <div id="hud-top-bar">
+        <div id="hud-comms" class="hud-chip">
+          <div class="hud-tag">REN // EARTH ANCHOR STREAM</div>
+          <div id="hud-comms-text"></div>
+        </div>
 
-      <div id="boss-bar-wrap" class="hud-chip hidden">
-        <div class="boss-title">THE HOLLOW STALKER // RIFT GUARDIAN</div>
-        <div class="bar-track">
-          <div id="boss-hp-bar" class="bar-fill boss-fill"></div>
-        </div>
-        <div id="boss-armor-tag">PHASE 1</div>
-      </div>
+        <div id="hud-center-stack">
+          <div id="boss-bar-wrap" class="hud-chip hidden">
+            <div class="boss-title">THE HOLLOW STALKER // RIFT GUARDIAN</div>
+            <div class="bar-track">
+              <div id="boss-hp-bar" class="bar-fill boss-fill"></div>
+            </div>
+            <div class="poise-track">
+              <div id="boss-poise-bar" class="bar-fill poise-fill"></div>
+            </div>
+            <div id="boss-armor-tag">PHASE 1</div>
+          </div>
 
-      <!-- Non-blocking Diegetic Controls Strip when standing beside an In-World Video Rift -->
-      <div id="rift-hud-strip" class="hud-chip hidden">
-        <div class="rift-strip-head">
-          <span class="c-gold" id="rift-strip-badge">DIMENSIONAL TEAR ACTIVE</span>
-          <span class="c-fg" id="rift-strip-telemetry">DORM 4B // LIVE FEED</span>
+          <div id="rift-hud-strip" class="hud-chip hidden">
+            <div class="rift-strip-head">
+              <span class="c-gold" id="rift-strip-badge">DIMENSIONAL TEAR ACTIVE</span>
+              <span class="c-fg" id="rift-strip-telemetry">DORM 4B // LIVE FEED</span>
+            </div>
+            <div class="btn-row" style="margin-top:5px;gap:5px;">
+              <button type="button" tabindex="-1" class="term-btn" id="btn-strip-audio" style="padding:3px 7px;font-size:10px;">
+                🔊 RIFT AUDIO
+              </button>
+              <button type="button" tabindex="-1" class="term-btn" id="btn-strip-replay" style="padding:3px 7px;font-size:10px;">
+                ↻ REPLAY
+              </button>
+              <button type="button" tabindex="-1" class="term-btn primary hidden" id="btn-endless-waves" style="padding:3px 7px;font-size:10px;">
+                ∞ ENDLESS WAVES
+              </button>
+              <button type="button" tabindex="-1" class="term-btn hidden" id="btn-open-cinema" style="padding:3px 7px;font-size:10px;">
+                ⤢ EXPAND
+              </button>
+              <a tabindex="-1" class="term-btn gold hidden" id="btn-strip-next-world" href="./vespera.html" style="padding:3px 7px;font-size:10px;">
+                LEAP → 04 NEO-VESPERA
+              </a>
+            </div>
+          </div>
         </div>
-        <div class="btn-row" style="margin-top:5px;gap:5px;">
-          <button type="button" class="term-btn" id="btn-strip-audio" style="padding:3px 7px;font-size:10px;">
-            🔊 RIFT AUDIO
-          </button>
-          <button type="button" class="term-btn" id="btn-strip-replay" style="padding:3px 7px;font-size:10px;">
-            ↻ REPLAY
-          </button>
-          <button type="button" class="term-btn primary hidden" id="btn-endless-waves" style="padding:3px 7px;font-size:10px;">
-            ∞ ENDLESS WAVES
-          </button>
-          <button type="button" class="term-btn hidden" id="btn-open-cinema" style="padding:3px 7px;font-size:10px;">
-            ⤢ EXPAND
-          </button>
-          <a class="term-btn gold hidden" id="btn-strip-next-world" href="./vespera.html" style="padding:3px 7px;font-size:10px;">
-            LEAP → 04 NEO-VESPERA
-          </a>
-        </div>
-      </div>
 
-      <div id="hud-stats" class="hud-chip">
-        <div class="stat-row">
-          <span class="c-dim">ZONE</span>
-          <span id="hud-zone" class="c-fg">ZONE 0 // DORM 4B</span>
-        </div>
-        <div class="stat-row">
-          <span class="c-dim">SHARDS</span>
-          <span id="hud-shards" class="c-gold">0</span>
-        </div>
-        <div class="stat-row">
-          <span class="c-dim">THREATS</span>
-          <span id="hud-mimics" class="c-accent">7</span>
-        </div>
-        <div class="stat-row">
-          <span class="c-dim">SYNC RANK</span>
-          <span id="hud-rank" class="c-ok">D // 0x</span>
-        </div>
-        <div class="stat-row">
-          <span class="c-dim">ENGINE</span>
-          <span id="hud-fps" class="c-gold">60 FPS</span>
-        </div>
-        <div class="btn-row" style="margin-top:6px;pointer-events:auto;gap:5px;">
-          <button type="button" class="term-btn primary" id="btn-jump-boss" style="flex:1;padding:4px 6px;font-size:10px;">
-            [BOSS]
-          </button>
-          <button type="button" class="term-btn gold" id="btn-jump-rift" style="flex:1;padding:4px 6px;font-size:10px;">
-            [RIFT FINALE]
-          </button>
+        <div id="hud-stats" class="hud-chip">
+          <div class="stat-row">
+            <span class="c-dim">ZONE</span>
+            <span id="hud-zone" class="c-fg">ZONE 0 // DORM 4B</span>
+          </div>
+          <div class="stat-row">
+            <span class="c-dim">SHARDS</span>
+            <span id="hud-shards" class="c-gold">0</span>
+          </div>
+          <div class="stat-row">
+            <span class="c-dim">THREATS</span>
+            <span id="hud-mimics" class="c-accent">7</span>
+          </div>
+          <div class="stat-row">
+            <span class="c-dim">SYNC RANK</span>
+            <span id="hud-rank" class="c-ok">D // 0x</span>
+          </div>
+          <div class="stat-row">
+            <span class="c-dim">ENGINE</span>
+            <span id="hud-fps" class="c-gold">60 FPS</span>
+          </div>
+          <div class="btn-row" style="margin-top:6px;pointer-events:auto;gap:5px;">
+            <button type="button" tabindex="-1" class="term-btn primary" id="btn-jump-boss" style="flex:1;padding:4px 6px;font-size:10px;">
+              [BOSS]
+            </button>
+            <button type="button" tabindex="-1" class="term-btn gold" id="btn-jump-rift" style="flex:1;padding:4px 6px;font-size:10px;">
+              [RIFT FINALE]
+            </button>
+          </div>
         </div>
       </div>
 
       <div id="hud-bottom">
-        <div style="display:flex;flex-direction:column;gap:5px;pointer-events:auto;">
+        <div class="hud-vitals-col">
           <div class="hero-tag-pill">
-            <button type="button" class="hero-pill-btn active" id="btn-hero-kael">[1] KAEL</button>
-            <button type="button" class="hero-pill-btn" id="btn-hero-vex">[2] VEX</button>
+            <button type="button" tabindex="-1" class="hero-pill-btn active" id="btn-hero-kael">[1] KAEL</button>
+            <button type="button" tabindex="-1" class="hero-pill-btn" id="btn-hero-vex">[2] VEX</button>
             <span class="hero-swap-hint">[TAB]</span>
           </div>
           <div id="hud-vitals" class="hud-chip">
             <div class="vitals-head">
-              <span id="hero-label-name">KAEL // HEART</span>
+              <span id="hero-label-name">KAEL // KNIGHT</span>
               <span id="hud-hp-text" class="c-gold">100 / 100</span>
             </div>
             <div class="bar-track">
               <div id="hud-hp-bar" class="bar-fill hp-fill"></div>
             </div>
+            <div class="vitals-head" style="margin-top:5px;margin-bottom:2px;font-size:9.5px;">
+              <span class="c-fg">SHIELD [Q]</span>
+              <span id="hud-shield-text" class="c-fg">100%</span>
+            </div>
+            <div class="bar-track" style="height:6px;">
+              <div id="hud-shield-bar" class="bar-fill shield-fill"></div>
+            </div>
             <div class="vitals-sub">
-              <span>DOUBLE-JUMP</span>
+              <span>S+ATK:PLUNGE</span>
               <span id="hud-stasis"></span>
             </div>
           </div>
@@ -103,13 +121,19 @@
         <div id="hud-skills">
           <div class="skill-slot ready">
             <div class="skill-key">LMB</div>
-            <div class="skill-icon c-gold">✦</div>
-            <div class="skill-name" id="slot-fire-name">Lance</div>
+            <div class="skill-icon c-gold">⚔</div>
+            <div class="skill-name" id="slot-fire-name">Saber</div>
+          </div>
+          <div class="skill-slot ready" id="slot-shield">
+            <div class="skill-key">Q</div>
+            <div class="skill-icon c-fg">⛨</div>
+            <div class="skill-name">Shield</div>
+            <div class="skill-cd" id="cd-shield"></div>
           </div>
           <div class="skill-slot ready" id="slot-dash">
             <div class="skill-key">SHIFT</div>
             <div class="skill-icon c-fg">»</div>
-            <div class="skill-name">Counter</div>
+            <div class="skill-name">Dodge</div>
             <div class="skill-cd" id="cd-dash"></div>
           </div>
           <div class="skill-slot ready" id="slot-freeze">
@@ -118,16 +142,10 @@
             <div class="skill-name">Stasis</div>
             <div class="skill-cd" id="cd-freeze"></div>
           </div>
-          <div class="skill-slot ready" id="slot-chirp">
-            <div class="skill-key">Q</div>
-            <div class="skill-icon c-ok">☀</div>
-            <div class="skill-name">Parry</div>
-            <div class="skill-cd" id="cd-chirp"></div>
-          </div>
           <div class="skill-slot" id="slot-nova">
             <div class="skill-key">F</div>
             <div class="skill-icon c-accent">★</div>
-            <div class="skill-name">Nova</div>
+            <div class="skill-name">Overdrive</div>
             <div class="skill-cd active" id="cd-nova">35%</div>
           </div>
         </div>
@@ -135,21 +153,20 @@
 
       <div id="mobile-controls" class="hidden">
         <div class="m-move">
-          <button id="m-left" class="m-btn">◀</button>
-          <button id="m-right" class="m-btn">▶</button>
+          <button type="button" tabindex="-1" id="m-left" class="m-btn">◀</button>
+          <button type="button" tabindex="-1" id="m-right" class="m-btn">▶</button>
         </div>
         <div class="m-acts">
-          <button class="m-btn m-act" data-action="jump">JUMP</button>
-          <button class="m-btn m-act" data-action="dash">DASH</button>
-          <button class="m-btn m-act" data-action="swap">SWAP</button>
-          <button class="m-btn m-act" data-action="freeze">E</button>
-          <button class="m-btn m-act" data-action="chirp">Q</button>
-          <button class="m-btn m-act" data-action="fire">ATK</button>
+          <button type="button" tabindex="-1" class="m-btn m-act" data-action="jump">JUMP</button>
+          <button type="button" tabindex="-1" class="m-btn m-act" data-action="shield">SHIELD</button>
+          <button type="button" tabindex="-1" class="m-btn m-act" data-action="dash">DODGE</button>
+          <button type="button" tabindex="-1" class="m-btn m-act" data-action="swap">SWAP</button>
+          <button type="button" tabindex="-1" class="m-btn m-act" data-action="freeze">E</button>
+          <button type="button" tabindex="-1" class="m-btn m-act" data-action="fire">SWORD</button>
         </div>
       </div>
     </section>
 
-    <!-- Optional Cinema View Modal triggered only via [⤢ EXPAND] in #rift-hud-strip -->
     <section id="rift-finale-overlay" class="hidden">
       <div class="term-panel rift-finale-card">
         <div class="panel-header">
@@ -157,15 +174,15 @@
           <span class="panel-meta" id="rift-finale-ts">00:00:00 // 12 TIMELINES FRACTURING</span>
         </div>
         <div class="cold-video-wrap rift-video-wrap">
-          <video id="rift-finale-video" src="./story/rift_finale.mp4" loop playsinline preload="auto"></video>
+          <video id="rift-finale-video" src="./story/rift_finale.mp4" loop playsinline preload="none"></video>
           <div class="cold-video-vignette"></div>
           <span class="tour-badge" style="border-color:#ff4f79;color:#ff4f79;">ACT IV–V // LIVE RIFT FEED</span>
           <span class="rift-shards-pill" id="rift-shards-pill">SHARDS: 0</span>
         </div>
         <div class="btn-row" style="margin-top:0;">
           <a class="term-btn gold" href="./vespera.html">[LEAP INTO RIFT → 04 NEO-VESPERA (HERO #2: VEX)]</a>
-          <button type="button" class="term-btn" id="btn-rift-audio">🔊 UNMUTE</button>
-          <button type="button" class="term-btn" id="btn-close-cinema" style="margin-left:auto;">✕ BACK TO ARENA</button>
+          <button type="button" tabindex="-1" class="term-btn" id="btn-rift-audio">🔊 UNMUTE</button>
+          <button type="button" tabindex="-1" class="term-btn" id="btn-close-cinema" style="margin-left:auto;">✕ BACK TO ARENA</button>
         </div>
       </div>
     </section>

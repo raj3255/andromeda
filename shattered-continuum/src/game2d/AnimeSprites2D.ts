@@ -2,11 +2,11 @@ import { RenderCache2D } from '../engine/RenderCache2D';
 import { Boss2D, Mimic2D, PlayerState2D } from './Entities2D';
 
 /**
- * Mature 8-Head Dark-Anime Cel-Painted Character & Monster Renderer:
- * - Articulated 2-bone Hero #1 KAEL (~108px) with billowing coat tails & Cosmic Heart
- * - Articulated Hero #2 VEX (~106px) with crimson cyber armor, Verlet scarf & twin cyan blades
- * - Sleek Spirit-Falcon Kary with trailing emerald-gold stardust ribbons
- * - Eldritch Horror Void Mimics & Cathedral-scale Hollow Stalker Boss (0ms shadowBlur via RenderCache2D)
+ * Rich Articulated Dark-Anime Cel-Painted Character & Villain Renderer:
+ * - Hero #1 KAEL: Astral Chrono-Knight (layered coat tails, pauldron, Cosmic Heart rings, Astral Greatsaber, Aether Hex Shield)
+ * - Hero #2 VEX: Cyber-Valkyrie (exo-armor plates, cyan hip jet-thrusters, spinal reactor nodes, Twin Reverse Katanas, Hex Shield)
+ * - 3 Villain Archetypes: Bamboo-Neck Stalker, Odachi Void Wraith, Orbital-Aegis Weaver
+ * - 4-Armed 3-Phase Hollow Stalker Boss: Singularity Chest Core, Dual Scythe & Slam Arms, Transforming Demon/Abyss Crown Mask
  */
 export function drawKael2D(
   ctx: CanvasRenderingContext2D,
@@ -16,7 +16,7 @@ export function drawKael2D(
   firing: boolean
 ): void {
   drawDashAfterimages(ctx, p, camX);
-  drawVerletCloth(ctx, p, camX, '#234470', '#07050f');
+  drawVerletCloth(ctx, p, camX, '#21426d', '#e8c468');
 
   const sx = p.x - camX;
   const sy = p.y;
@@ -25,69 +25,90 @@ export function drawKael2D(
   ctx.translate(sx, sy);
 
   if (p.invulnTimer > 0 && Math.floor(elapsed * 22) % 2 === 0 && p.dashTimer <= 0) {
-    ctx.globalAlpha = 0.5;
+    ctx.globalAlpha = 0.52;
   }
 
-  const lean = p.grounded ? p.vx * 0.00028 : p.vy * 0.00018 * p.facing;
+  if (p.phantomEdgeTimer > 0) {
+    RenderCache2D.drawGlow(ctx, 'gold', 0, -56, 46, 0.45);
+  }
+
+  const lean = p.plungeActive ? 0 : p.grounded ? p.vx * 0.0003 : p.vy * 0.00018 * p.facing;
   ctx.rotate(lean);
 
   const runSwing = p.grounded && Math.abs(p.vx) > 25 ? Math.sin(p.walkPhase) : 0;
-  const airKnee = p.grounded ? 0 : 0.45;
+  const airKnee = p.grounded ? 0 : 0.48;
 
   ctx.save();
   ctx.scale(p.facing, 1);
 
-  drawArticulatedLeg(ctx, -3, -46, -runSwing * 0.55 - airKnee * 0.4, runSwing > 0 ? 0.5 : 0.25 + airKnee, false, '#252a38', '#5e3c23');
-  drawArticulatedLeg(ctx, 4, -46, runSwing * 0.55 + airKnee * 0.3, runSwing < 0 ? 0.5 : 0.25 + airKnee, true, '#252a38', '#5e3c23');
+  // Articulated 2-bone legs with knee greaves
+  drawArticulatedLeg(ctx, -4, -46, -runSwing * 0.58 - airKnee * 0.4, runSwing > 0 ? 0.52 : 0.25 + airKnee, false, '#202636', '#5c3c24');
+  drawArticulatedLeg(ctx, 4, -46, runSwing * 0.58 + airKnee * 0.3, runSwing < 0 ? 0.52 : 0.25 + airKnee, true, '#262d40', '#694429');
 
-  // Tapered athletic torso (dark turtleneck)
-  ctx.fillStyle = '#121320';
+  // Dark Astral Trenchcoat Body & Torso
+  ctx.fillStyle = '#111423';
   ctx.strokeStyle = '#07050f';
   ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.moveTo(-11, -86);
-  ctx.lineTo(12, -86);
-  ctx.lineTo(9, -46);
-  ctx.lineTo(-9, -46);
+  ctx.moveTo(-12, -88);
+  ctx.lineTo(13, -88);
+  ctx.lineTo(10, -45);
+  ctx.lineTo(-10, -45);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Glowing Swirling Cosmic Heart over chest via cached glow stamp
-  RenderCache2D.drawGlow(ctx, 'gold', 2, -68, 17, 0.85);
+  // Golden constellation seam + armored pauldron
+  ctx.fillStyle = '#33619c';
+  ctx.beginPath();
+  ctx.moveTo(-14, -90);
+  ctx.lineTo(-2, -86);
+  ctx.lineTo(-4, -44);
+  ctx.lineTo(-15, -42);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#d9b25f';
+  ctx.beginPath();
+  ctx.moveTo(-16, -92);
+  ctx.lineTo(-2, -88);
+  ctx.lineTo(-6, -80);
+  ctx.lineTo(-17, -84);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Swirling Multi-Ring Cosmic Heart over chest
+  RenderCache2D.drawGlow(ctx, 'gold', 3, -68, 19, 0.88);
   ctx.save();
-  ctx.translate(2, -68);
-  ctx.rotate(elapsed * 2.8);
-  ctx.fillStyle = '#fff5cf';
+  ctx.translate(3, -68);
+  ctx.rotate(elapsed * 3.1);
+  ctx.fillStyle = '#fff9df';
   ctx.beginPath();
   ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#ffe994';
+  ctx.strokeStyle = '#ffd479';
   ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.arc(0, 0, 7, 0, Math.PI * 1.45);
+  ctx.arc(0, 0, 7.5, 0, Math.PI * 1.45);
+  ctx.stroke();
+  ctx.strokeStyle = '#b66cff';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.arc(0, 0, 10.5, Math.PI, Math.PI * 2.2);
   ctx.stroke();
   ctx.restore();
 
-  // Stylized Open Denim Jacket + Upturned Collar
-  ctx.fillStyle = '#36659e';
-  ctx.beginPath();
-  ctx.moveTo(-13, -88);
-  ctx.lineTo(-3, -85);
-  ctx.lineTo(-5, -45);
-  ctx.lineTo(-14, -45);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
+  // Utility sash & gold buckle
   ctx.fillStyle = '#4e311d';
   ctx.fillRect(-10, -49, 21, 5);
-  ctx.fillStyle = '#e6b856';
+  ctx.fillStyle = '#ffd479';
   ctx.fillRect(1, -49, 5, 5);
 
-  // Mature 8-Head Anime Head, Jawline, Glasses & Curly Locks
+  // Sculpted 8-Head Anime Head, Glasses & Curly Dark Hair
   ctx.save();
-  ctx.translate(2, -99);
+  ctx.translate(2, -100);
   ctx.fillStyle = '#dca27a';
   ctx.fillRect(-3.5, 6, 7, 10);
 
@@ -109,26 +130,27 @@ export function drawKael2D(
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(6, -2.5, 1.5, 1.2);
 
-  ctx.strokeStyle = '#e2ecff';
-  ctx.lineWidth = 1.5;
+  // Rim-lit round glasses + subtle cyan glint
+  ctx.strokeStyle = '#e8f3ff';
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.arc(5.5, -1.5, 4.2, 0, Math.PI * 2);
+  ctx.arc(5.5, -1.5, 4.3, 0, Math.PI * 2);
   ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(1.3, -1.5);
+  ctx.moveTo(1.2, -1.5);
   ctx.lineTo(-5, -2.5);
   ctx.stroke();
 
-  ctx.fillStyle = '#1f1512';
+  ctx.fillStyle = '#1c1311';
   ctx.strokeStyle = '#07050f';
   ctx.lineWidth = 1.8;
   ctx.beginPath();
   ctx.moveTo(-11, 5);
-  ctx.lineTo(-14, -4);
-  ctx.lineTo(-9, -11);
-  ctx.lineTo(-4, -17);
-  ctx.lineTo(3, -15);
-  ctx.lineTo(10, -14);
+  ctx.lineTo(-14, -5);
+  ctx.lineTo(-9, -12);
+  ctx.lineTo(-3, -18);
+  ctx.lineTo(4, -15);
+  ctx.lineTo(11, -14);
   ctx.lineTo(13, -6);
   ctx.lineTo(6, -8);
   ctx.lineTo(2, -4);
@@ -139,42 +161,59 @@ export function drawKael2D(
   ctx.stroke();
   ctx.restore();
 
-  ctx.restore();
+  ctx.restore(); // undo facing flip before world-aimed Astral Greatsaber arm
 
-  // 2-Bone Aiming Arm & Cosmic Plasma Muzzle
+  // Astral Starlight Greatsaber + Aiming Casting Arm
   ctx.save();
   ctx.translate(0, -76);
-  ctx.rotate(p.aimAngle);
-  ctx.fillStyle = '#36659e';
+  const swingOff = p.plungeActive
+    ? 0
+    : p.slashArcTimer > 0
+      ? (p.meleeComboStep === 1 ? -1.15 : 1.05) * p.facing
+      : -0.32 * p.facing;
+  const saberAng = p.plungeActive ? Math.PI * 0.5 : p.aimAngle + swingOff;
+  ctx.rotate(saberAng);
+
+  // Gauntlet sleeve & forearm
+  ctx.fillStyle = '#33619c';
   ctx.strokeStyle = '#07050f';
   ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(-2, -4);
-  ctx.lineTo(15, -3.5);
-  ctx.lineTo(15, 3.5);
-  ctx.lineTo(-2, 4);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
+  ctx.fillRect(-2, -4, 16, 8);
+  ctx.strokeRect(-2, -4, 16, 8);
   ctx.fillStyle = '#dca27a';
+  ctx.fillRect(14, -3, 12, 6);
+  ctx.strokeRect(14, -3, 12, 6);
+
+  // Hilt & Crossguard
+  ctx.fillStyle = '#ffd479';
+  ctx.fillRect(23, -10, 4, 20);
+  ctx.strokeRect(23, -10, 4, 20);
+
+  // Luminous Astral Greatsaber Blade
+  const bladeLen = p.slashArcTimer > 0 || p.plungeActive ? 74 : 56;
+  RenderCache2D.drawGlow(ctx, p.phantomEdgeTimer > 0 ? 'gold' : 'cyan', 28 + bladeLen * 0.5, 0, 22, 0.65);
+  ctx.fillStyle = p.phantomEdgeTimer > 0 ? '#fff5c4' : '#c8f8ff';
+  ctx.strokeStyle = '#4ec4ff';
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.moveTo(14, -3);
-  ctx.lineTo(27, -2.5);
-  ctx.lineTo(27, 2.5);
-  ctx.lineTo(14, 3);
+  ctx.moveTo(27, -4.5);
+  ctx.lineTo(27 + bladeLen - 12, -3.5);
+  ctx.lineTo(27 + bladeLen, 0);
+  ctx.lineTo(27 + bladeLen - 12, 3.5);
+  ctx.lineTo(27, 4.5);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
   if (firing) {
-    RenderCache2D.drawGlow(ctx, 'gold', 30, 0, 18, 0.95);
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(30, 0, 4.5, 0, Math.PI * 2);
-    ctx.fill();
+    RenderCache2D.drawGlow(ctx, 'gold', 30, 0, 18, 0.85);
   }
   ctx.restore();
+
+  // Active 360-degree Hexagonal Aether Shield Barrier [Hold Q]
+  if (p.shieldActive) {
+    drawAetherHexShield(ctx, 0, -56, p.shieldParryTimer > 0, false, elapsed);
+  }
 
   ctx.restore();
 }
@@ -186,7 +225,7 @@ export function drawVex2D(
   elapsed: number
 ): void {
   drawDashAfterimages(ctx, p, camX);
-  drawVerletCloth(ctx, p, camX, '#a8183b', '#17040b');
+  drawVerletCloth(ctx, p, camX, '#a8183b', '#38f2ff');
 
   const sx = p.x - camX;
   const sy = p.y;
@@ -195,10 +234,14 @@ export function drawVex2D(
   ctx.translate(sx, sy);
 
   if (p.invulnTimer > 0 && Math.floor(elapsed * 22) % 2 === 0 && p.dashTimer <= 0) {
-    ctx.globalAlpha = 0.5;
+    ctx.globalAlpha = 0.52;
   }
 
-  const lean = p.grounded ? p.vx * 0.00034 : p.vy * 0.0002 * p.facing;
+  if (p.phantomEdgeTimer > 0) {
+    RenderCache2D.drawGlow(ctx, 'cyan', 0, -56, 44, 0.45);
+  }
+
+  const lean = p.plungeActive ? 0 : p.grounded ? p.vx * 0.00036 : p.vy * 0.0002 * p.facing;
   ctx.rotate(lean);
 
   const runSwing = p.grounded && Math.abs(p.vx) > 25 ? Math.sin(p.walkPhase) : 0;
@@ -207,47 +250,73 @@ export function drawVex2D(
   ctx.save();
   ctx.scale(p.facing, 1);
 
-  drawArticulatedLeg(ctx, -4, -46, -runSwing * 0.62 - airKnee * 0.45, runSwing > 0 ? 0.55 : 0.25 + airKnee, false, '#1b1626', '#8a1432');
-  drawArticulatedLeg(ctx, 4, -46, runSwing * 0.62 + airKnee * 0.35, runSwing < 0 ? 0.55 : 0.25 + airKnee, false, '#1b1626', '#8a1432');
+  // Hip Jet-Thruster Plume when jumping, plunging, or dashing!
+  if (!p.grounded || p.dashTimer > 0) {
+    RenderCache2D.drawGlow(ctx, 'cyan', -14, -50, 18, 0.85);
+    ctx.fillStyle = '#a8fbff';
+    ctx.beginPath();
+    ctx.moveTo(-10, -52);
+    ctx.lineTo(-28 - Math.random() * 10, -45);
+    ctx.lineTo(-10, -44);
+    ctx.closePath();
+    ctx.fill();
+  }
 
-  // Sleek Dark-Crimson Cyber Armor Torso
+  drawArticulatedLeg(ctx, -4, -46, -runSwing * 0.62 - airKnee * 0.45, runSwing > 0 ? 0.55 : 0.25 + airKnee, false, '#171324', '#8e1234');
+  drawArticulatedLeg(ctx, 4, -46, runSwing * 0.62 + airKnee * 0.35, runSwing < 0 ? 0.55 : 0.25 + airKnee, false, '#1c172b', '#a8183b');
+
+  // Plated Cyber-Valkyrie Exo-Torso + Sculpted Pauldron
   ctx.fillStyle = '#1b0914';
   ctx.strokeStyle = '#ff3b6b';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(-10, -85);
-  ctx.lineTo(11, -85);
+  ctx.moveTo(-11, -86);
+  ctx.lineTo(12, -86);
   ctx.lineTo(8, -46);
-  ctx.lineTo(-8, -46);
+  ctx.lineTo(-9, -46);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Glowing cyan chest core line
-  RenderCache2D.drawGlow(ctx, 'cyan', 2, -68, 14, 0.72);
-  ctx.fillStyle = '#7bf5ff';
-  ctx.fillRect(-1, -76, 5, 16);
+  // Hip thruster pod & crimson armor shoulder pad
+  ctx.fillStyle = '#290d1e';
+  ctx.fillRect(-13, -55, 8, 9);
+  ctx.fillStyle = '#8a1432';
+  ctx.beginPath();
+  ctx.moveTo(-14, -89);
+  ctx.lineTo(0, -86);
+  ctx.lineTo(-4, -77);
+  ctx.lineTo(-15, -81);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
 
-  // Off-hand trailing cyan energy blade
+  // Spinal Cyan Reactor Nodes
+  RenderCache2D.drawGlow(ctx, 'cyan', 2, -68, 16, 0.72);
+  ctx.fillStyle = '#7bf5ff';
+  ctx.fillRect(-1, -78, 5, 6);
+  ctx.fillRect(-1, -69, 5, 6);
+  ctx.fillRect(-1, -60, 4, 5);
+
+  // Off-hand Reverse-Grip Cyber Katana
   ctx.save();
   ctx.translate(-8, -74);
-  ctx.rotate(-0.65 - runSwing * 0.35);
-  RenderCache2D.drawGlow(ctx, 'cyan', -26, 4, 16, 0.55);
+  ctx.rotate(p.plungeActive ? Math.PI * 0.5 : -0.75 - runSwing * 0.35);
+  RenderCache2D.drawGlow(ctx, 'cyan', -28, 3, 16, 0.55);
   ctx.strokeStyle = '#b4fbff';
-  ctx.lineWidth = 3.2;
+  ctx.lineWidth = 3.4;
   ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(-38, 6);
+  ctx.moveTo(4, -1);
+  ctx.lineTo(-44, 6);
   ctx.stroke();
   ctx.restore();
 
-  // Sharp cyber-warrior head + angular bob hair + glowing cyan visor
+  // Cyber-Valkyrie Head, Swept Hair & Cyan Visor Slit
   ctx.save();
-  ctx.translate(2, -98);
+  ctx.translate(2, -99);
   ctx.fillStyle = '#dfb195';
   ctx.fillRect(-3, 6, 6, 9);
 
-  ctx.fillStyle = '#dfb195';
   ctx.strokeStyle = '#07050f';
   ctx.lineWidth = 1.8;
   ctx.beginPath();
@@ -260,12 +329,10 @@ export function drawVex2D(
   ctx.fill();
   ctx.stroke();
 
-  // Cyan cyber visor
-  RenderCache2D.drawGlow(ctx, 'cyan', 5, -2, 10, 0.7);
+  RenderCache2D.drawGlow(ctx, 'cyan', 5, -2, 11, 0.72);
   ctx.fillStyle = '#38f2ff';
-  ctx.fillRect(2, -3.5, 8.5, 3);
+  ctx.fillRect(2, -3.5, 9, 3);
 
-  // Jet-black / crimson-tipped swept cyber hair
   ctx.fillStyle = '#120912';
   ctx.strokeStyle = '#07050f';
   ctx.lineWidth = 1.8;
@@ -285,26 +352,67 @@ export function drawVex2D(
 
   ctx.restore();
 
-  // Primary aimed Twin-Blade Casting Arm
+  // Primary Aimed Plasma Katana Arm
   ctx.save();
   ctx.translate(0, -76);
-  const idleOff = p.slashArcTimer > 0 ? 0.9 * (p.meleeComboStep === 1 ? -1 : 1) * p.facing : 0;
-  ctx.rotate(p.aimAngle + idleOff);
+  const katanaAngle = p.plungeActive
+    ? Math.PI * 0.5
+    : p.aimAngle + (p.slashArcTimer > 0 ? 0.95 * (p.meleeComboStep === 1 ? -1 : 1) * p.facing : 0);
+  ctx.rotate(katanaAngle);
   ctx.fillStyle = '#8a1432';
   ctx.strokeStyle = '#07050f';
   ctx.lineWidth = 1.8;
   ctx.fillRect(0, -3.5, 22, 7);
   ctx.strokeRect(0, -3.5, 22, 7);
 
-  RenderCache2D.drawGlow(ctx, 'cyan', 42, 0, 18, 0.78);
-  ctx.strokeStyle = '#c8fcff';
-  ctx.lineWidth = 4;
+  RenderCache2D.drawGlow(ctx, p.phantomEdgeTimer > 0 ? 'gold' : 'cyan', 46, 0, 19, 0.78);
+  ctx.strokeStyle = p.phantomEdgeTimer > 0 ? '#fff5c4' : '#d2fdff';
+  ctx.lineWidth = 4.2;
   ctx.beginPath();
   ctx.moveTo(20, 0);
-  ctx.lineTo(64, -3);
+  ctx.lineTo(70, -4);
   ctx.stroke();
   ctx.restore();
 
+  if (p.shieldActive) {
+    drawAetherHexShield(ctx, 0, -56, p.shieldParryTimer > 0, true, elapsed);
+  }
+
+  ctx.restore();
+}
+
+function drawAetherHexShield(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  parryFlash: boolean,
+  isVex: boolean,
+  elapsed: number
+): void {
+  const r = parryFlash ? 64 : 55;
+  RenderCache2D.drawGlow(ctx, parryFlash ? 'gold' : isVex ? 'crimson' : 'cyan', cx, cy, r * 1.15, parryFlash ? 0.72 : 0.36);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(elapsed * 0.8);
+  ctx.strokeStyle = parryFlash ? '#fff6bd' : isVex ? '#ff698e' : '#5cecff';
+  ctx.fillStyle = parryFlash
+    ? 'rgba(255, 232, 130, 0.22)'
+    : isVex
+      ? 'rgba(255, 79, 121, 0.14)'
+      : 'rgba(92, 236, 255, 0.14)';
+  ctx.lineWidth = parryFlash ? 3.8 : 2.4;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const hx = Math.cos(a) * r;
+    const hy = Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(hx, hy);
+    else ctx.lineTo(hx, hy);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -331,12 +439,12 @@ function drawVerletCloth(
   p: PlayerState2D,
   camX: number,
   fill: string,
-  stroke: string
+  trimColor: string
 ): void {
   if (p.coatPoints.length < 2) return;
   ctx.save();
   ctx.fillStyle = fill;
-  ctx.strokeStyle = stroke;
+  ctx.strokeStyle = '#07050f';
   ctx.lineWidth = 2.2;
   ctx.beginPath();
   const first = p.coatPoints[0];
@@ -345,10 +453,19 @@ function drawVerletCloth(
     ctx.lineTo(p.coatPoints[i].x - camX, p.coatPoints[i].y - (6 - i));
   }
   for (let i = p.coatPoints.length - 1; i >= 0; i--) {
-    ctx.lineTo(p.coatPoints[i].x - camX - p.facing * 7, p.coatPoints[i].y + 10);
+    ctx.lineTo(p.coatPoints[i].x - camX - p.facing * 7, p.coatPoints[i].y + 11);
   }
   ctx.closePath();
   ctx.fill();
+  ctx.stroke();
+
+  // Accent trim stripe
+  ctx.strokeStyle = trimColor;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  p.coatPoints.forEach((pt, idx) =>
+    idx === 0 ? ctx.moveTo(pt.x - camX, pt.y + 5) : ctx.lineTo(pt.x - camX, pt.y + 5)
+  );
   ctx.stroke();
   ctx.restore();
 }
@@ -395,6 +512,10 @@ function drawArticulatedLeg(
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+
+  // Sculpted armor knee pad + boot
+  ctx.fillStyle = '#33425c';
+  ctx.fillRect(-4, -2, 8, 5);
 
   ctx.fillStyle = bootFill;
   ctx.beginPath();
@@ -514,12 +635,14 @@ export function drawNohMask2D(
   facing: 1 | -1,
   hitFlash: boolean,
   voidArmor: boolean,
-  elapsed: number
+  elapsed: number,
+  hornPhase: 1 | 2 | 3 = 1
 ): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
 
+  // Flowing shadow hair tendrils
   ctx.fillStyle = '#090512';
   for (let i = -3; i <= 3; i++) {
     const wave = Math.sin(elapsed * 5.2 + i) * 5.5;
@@ -531,16 +654,42 @@ export function drawNohMask2D(
     ctx.fill();
   }
 
-  if (voidArmor) {
-    RenderCache2D.drawGlow(ctx, 'violet', 0, 0, 42, 0.72);
-    ctx.strokeStyle = 'rgba(182, 92, 255, 0.92)';
-    ctx.lineWidth = 4;
+  // Transforming Boss / Elite Demon Horns
+  if (hornPhase >= 2) {
+    ctx.fillStyle = '#18071e';
+    ctx.strokeStyle = hornPhase === 3 ? '#ff3b6b' : '#b66cff';
+    ctx.lineWidth = 2;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(s * 10, -18);
+      ctx.quadraticCurveTo(s * 24, -36, s * 18, -46);
+      ctx.quadraticCurveTo(s * 12, -30, s * 5, -20);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  if (hornPhase === 3) {
+    // Abyssal Crown halo behind mask
+    RenderCache2D.drawGlow(ctx, 'crimson', 0, -8, 42, 0.55);
+    ctx.strokeStyle = '#ff3e66';
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.arc(0, 0, 33, 0, Math.PI * 2);
+    ctx.arc(0, -4, 30, Math.PI * 0.85, Math.PI * 2.15);
     ctx.stroke();
   }
 
-  ctx.fillStyle = hitFlash ? '#ffe18c' : '#ebe5da';
+  if (voidArmor) {
+    RenderCache2D.drawGlow(ctx, 'violet', 0, 0, 44, 0.72);
+    ctx.strokeStyle = 'rgba(182, 92, 255, 0.92)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 34, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Cracked porcelain mask
+  ctx.fillStyle = hitFlash ? '#ffe18c' : hornPhase === 3 ? '#ddd0e8' : '#ebe5da';
   ctx.strokeStyle = '#090410';
   ctx.lineWidth = 2.6;
   ctx.beginPath();
@@ -599,8 +748,18 @@ export function drawVoidMimic2D(
 ): void {
   const sx = m.x - camX;
   const sy = m.y;
-  const scale = m.isElite ? 1.18 : 1.0;
 
+  if (m.archetype === 'wraith') {
+    drawVoidWraith2D(ctx, m, sx, sy, elapsed);
+    return;
+  }
+  if (m.archetype === 'weaver') {
+    drawAbyssWeaver2D(ctx, m, sx, sy, elapsed);
+    return;
+  }
+
+  // Archetype 1: Bamboo-Neck Void Stalker (upgraded multi-flap shadow coat & bone claws)
+  const scale = m.isElite ? 1.18 : 1.0;
   ctx.save();
   ctx.translate(sx, sy);
   ctx.scale(scale, scale);
@@ -613,62 +772,50 @@ export function drawVoidMimic2D(
   ctx.save();
   ctx.scale(m.facing, 1);
   ctx.fillStyle = m.frozen ? '#2a2218' : '#090612';
-  ctx.strokeStyle = m.frozen ? '#ffcf5c' : '#3a1f5c';
-  ctx.lineWidth = 2.1;
+  ctx.strokeStyle = m.frozen ? '#ffcf5c' : '#53258c';
+  ctx.lineWidth = 2.2;
 
+  // Tattered layered cloak hems
   ctx.beginPath();
-  ctx.moveTo(-8, 0);
-  ctx.lineTo(-4, -44);
-  ctx.lineTo(5, -44);
-  ctx.lineTo(9, 0);
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(-8, -42);
-  ctx.lineTo(-10, -76);
-  ctx.lineTo(10, -82);
-  ctx.lineTo(14, -56);
-  ctx.lineTo(6, -42);
+  ctx.moveTo(-14, -2);
+  ctx.lineTo(-12, -80);
+  ctx.lineTo(12, -84);
+  ctx.lineTo(18, -32);
+  ctx.lineTo(10, -4);
+  ctx.lineTo(2, -16);
+  ctx.lineTo(-6, -2);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
+  // Jagged bone shoulder spur & long clawed forearm
   ctx.beginPath();
-  ctx.moveTo(9, -74);
-  ctx.lineTo(22, -40);
-  ctx.lineTo(16, -14);
-  ctx.lineTo(25, -4);
+  ctx.moveTo(9, -76);
+  ctx.lineTo(24, -44);
+  ctx.lineTo(18, -14);
+  ctx.lineTo(29, -3);
   ctx.stroke();
 
   if (m.state === 'STALK') {
     ctx.beginPath();
-    ctx.arc(14, -84, 9.5, 0, Math.PI * 2);
+    ctx.arc(14, -86, 10, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#ff2244';
     ctx.beginPath();
-    ctx.arc(19, -82, 2.2, 0, Math.PI * 2);
+    ctx.arc(19, -84, 2.4, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
 
   if (m.neckExtension > 0.02) {
-    const segs = 9;
+    const segs = 10;
     const totalH = m.neckExtension * 124;
     const swayAmp = m.state === 'STUNNED' ? 24 : 12;
     const lungeOffset = m.lungeStrike > 0 ? m.facing * 92 : 0;
     const lungeDrop = m.lungeStrike > 0 ? 48 : 0;
     let prevX = m.facing * 5;
     let prevY = -80;
-
-    ctx.strokeStyle = '#53258c';
-    ctx.lineWidth = 2.2;
-    for (let s = -2; s <= 2; s++) {
-      ctx.beginPath();
-      ctx.moveTo(prevX, prevY);
-      ctx.lineTo(prevX + s * 8, prevY - 15);
-      ctx.stroke();
-    }
 
     for (let i = 1; i <= segs; i++) {
       const t = i / segs;
@@ -685,7 +832,7 @@ export function drawVoidMimic2D(
       ctx.lineTo(nx, ny);
       ctx.stroke();
 
-      ctx.strokeStyle = m.frozen ? '#f2cb6b' : '#9c8a56';
+      ctx.strokeStyle = m.frozen ? '#f2cb6b' : '#a89660';
       ctx.lineWidth = 6.5;
       ctx.beginPath();
       ctx.moveTo(prevX, prevY);
@@ -712,29 +859,12 @@ export function drawVoidMimic2D(
       ctx.stroke();
     }
 
-    drawNohMask2D(ctx, prevX, prevY - 14, 0.94, m.facing, m.hitFlash > 0, false, elapsed);
-
-    if (m.stasisDamage > 0 && m.spearAngles.length > 0) {
-      ctx.strokeStyle = '#ffe484';
-      ctx.lineWidth = 3;
-      for (const ang of m.spearAngles) {
-        ctx.save();
-        ctx.translate(prevX, prevY - 14);
-        ctx.rotate(ang);
-        ctx.beginPath();
-        ctx.moveTo(-42, 0);
-        ctx.lineTo(-18, 0);
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
+    drawNohMask2D(ctx, prevX, prevY - 14, 0.96, m.facing, m.hitFlash > 0, false, elapsed, m.isElite ? 2 : 1);
+    drawEmbeddedSpears(ctx, prevX, prevY - 14, m);
   }
 
   const barY = m.neckExtension > 0.2 ? -118 - m.neckExtension * 124 : -110;
-  ctx.fillStyle = 'rgba(12, 8, 22, 0.85)';
-  ctx.fillRect(-24, barY, 48, 6);
-  ctx.fillStyle = '#ff3e66';
-  ctx.fillRect(-23, barY + 1, 46 * Math.max(0, m.hp / m.maxHp), 4);
+  drawMiniHpBar(ctx, 0, barY, m.hp / m.maxHp);
 
   if (m.crackPopTimer > 0) {
     ctx.fillStyle = '#ffcf5c';
@@ -747,6 +877,180 @@ export function drawVoidMimic2D(
   }
 
   ctx.restore();
+}
+
+function drawVoidWraith2D(
+  ctx: CanvasRenderingContext2D,
+  m: Mimic2D,
+  sx: number,
+  sy: number,
+  elapsed: number
+): void {
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.scale(m.facing, 1);
+
+  ctx.fillStyle = 'rgba(255, 42, 84, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 30, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const crouch = m.dashSlashTimer > 0 ? 12 : 0;
+
+  // Armored Legs + Greaves
+  ctx.strokeStyle = m.frozen ? '#ffcf5c' : '#96284a';
+  ctx.fillStyle = m.frozen ? '#2a2218' : '#120816';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(-8, 0);
+  ctx.lineTo(-5, -44 + crouch);
+  ctx.lineTo(6, -44 + crouch);
+  ctx.lineTo(12, 0);
+  ctx.stroke();
+
+  // Plated Void Duelist Torso + Crimson Pauldron + Flowing Waist Sash
+  ctx.beginPath();
+  ctx.moveTo(-12, -44 + crouch);
+  ctx.lineTo(-14, -84 + crouch);
+  ctx.lineTo(13, -86 + crouch);
+  ctx.lineTo(16, -48 + crouch);
+  ctx.lineTo(6, -44 + crouch);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#5e142a';
+  ctx.beginPath();
+  ctx.moveTo(-16, -86 + crouch);
+  ctx.lineTo(0, -82 + crouch);
+  ctx.lineTo(-4, -72 + crouch);
+  ctx.lineTo(-18, -76 + crouch);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Horned Helmet + Twin Crimson Visor Glow
+  drawNohMask2D(ctx, 4, -98 + crouch, 0.85, 1, m.hitFlash > 0, false, elapsed, 2);
+
+  // Curved Crimson Void Odachi
+  ctx.save();
+  ctx.translate(10, -68 + crouch);
+  const bladeRot = m.guardTimer > 0 ? -1.4 : m.dashSlashTimer > 0 ? 0.15 : -0.55;
+  ctx.rotate(bladeRot);
+  RenderCache2D.drawGlow(ctx, 'crimson', 38, 0, 22, 0.72);
+  ctx.strokeStyle = '#ff4f79';
+  ctx.lineWidth = 4.4;
+  ctx.beginPath();
+  ctx.moveTo(-8, 2);
+  ctx.quadraticCurveTo(32, -8, 72, 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Glowing Front Blade Guard Barrier when blocking frontal ranged bolts
+  if (m.guardTimer > 0) {
+    RenderCache2D.drawGlow(ctx, 'crimson', 24, -64 + crouch, 34, 0.65);
+    ctx.strokeStyle = '#ff6b8f';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(16, -64 + crouch, 38, -1.0, 1.0);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+
+  if (m.guardTimer > 0) {
+    ctx.fillStyle = '#ff8da8';
+    ctx.font = '700 10px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('BLADE GUARD // USE SWORD', sx, sy - 134);
+  }
+  drawEmbeddedSpears(ctx, sx, sy - 86, m);
+  drawMiniHpBar(ctx, sx, sy - 122, m.hp / m.maxHp);
+}
+
+function drawAbyssWeaver2D(
+  ctx: CanvasRenderingContext2D,
+  m: Mimic2D,
+  sx: number,
+  sy: number,
+  elapsed: number
+): void {
+  const hover = Math.sin(elapsed * 3.4 + m.swayPhase) * 8;
+  ctx.save();
+  ctx.translate(sx, sy + hover);
+
+  // Floating purple void tentacles instead of legs
+  ctx.fillStyle = m.frozen ? '#2a2218' : '#160926';
+  ctx.strokeStyle = m.frozen ? '#ffcf5c' : '#a864ff';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(0, -108);
+  ctx.lineTo(18, -72);
+  ctx.lineTo(12, -24);
+  ctx.lineTo(2, -38);
+  ctx.lineTo(-4, -18);
+  ctx.lineTo(-15, -34);
+  ctx.lineTo(-18, -74);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 4 floating sorcerous hands
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 2; k++) {
+      const oy = -84 + k * 24 + Math.sin(elapsed * 4 + k + s) * 6;
+      const ox = s * (24 + k * 8);
+      RenderCache2D.drawGlow(ctx, 'violet', ox, oy, 10, 0.7);
+      ctx.fillStyle = '#c58eff';
+      ctx.beginPath();
+      ctx.arc(ox, oy, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  drawNohMask2D(ctx, 0, -118, 0.9, m.facing, m.hitFlash > 0, m.aegisHp > 0, elapsed, 2);
+
+  // Rotating 3-Rune Aegis Shell while m.aegisHp > 0
+  if (m.aegisHp > 0) {
+    ctx.strokeStyle = '#d9a7ff';
+    ctx.lineWidth = 2.5;
+    for (let r = 0; r < 3; r++) {
+      const a = elapsed * 2.5 + (r * Math.PI * 2) / 3;
+      const rx = Math.cos(a) * 40;
+      const ry = -78 + Math.sin(a) * 18;
+      ctx.fillStyle = '#250e42';
+      ctx.fillRect(rx - 6, ry - 9, 12, 18);
+      ctx.strokeRect(rx - 6, ry - 9, 12, 18);
+    }
+  }
+
+  drawEmbeddedSpears(ctx, 0, -118, m);
+  drawMiniHpBar(ctx, 0, -152, m.hp / m.maxHp);
+  ctx.restore();
+}
+
+function drawEmbeddedSpears(ctx: CanvasRenderingContext2D, mx: number, my: number, m: Mimic2D): void {
+  if (m.stasisDamage > 0 && m.spearAngles.length > 0) {
+    ctx.strokeStyle = '#ffe484';
+    ctx.lineWidth = 3;
+    for (const ang of m.spearAngles) {
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.moveTo(-42, 0);
+      ctx.lineTo(-18, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
+function drawMiniHpBar(ctx: CanvasRenderingContext2D, cx: number, cy: number, pct: number): void {
+  ctx.fillStyle = 'rgba(12, 8, 22, 0.85)';
+  ctx.fillRect(cx - 24, cy, 48, 6);
+  ctx.fillStyle = '#ff3e66';
+  ctx.fillRect(cx - 23, cy + 1, 46 * Math.max(0, Math.min(1, pct)), 4);
 }
 
 export function drawHollowStalkerBoss2D(
@@ -762,56 +1066,102 @@ export function drawHollowStalkerBoss2D(
   ctx.save();
   ctx.translate(sx, sy);
 
-  RenderCache2D.drawGlow(ctx, 'violet', 0, -100, 155, 0.72);
+  RenderCache2D.drawGlow(ctx, boss.phase === 3 ? 'crimson' : 'violet', 0, -108, 175, 0.72);
 
-  ctx.fillStyle = boss.frozen ? '#292118' : '#090512';
-  ctx.strokeStyle = boss.frozen ? '#ffcf5c' : '#8546e0';
+  // Phase 3 Winged Abyssal Flame Silhouette
+  if (boss.phase === 3) {
+    ctx.fillStyle = 'rgba(255, 42, 85, 0.24)';
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(side * 25, -165);
+      ctx.lineTo(side * 155, -245 + Math.sin(elapsed * 5) * 14);
+      ctx.lineTo(side * 125, -135);
+      ctx.lineTo(side * 45, -110);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // Cathedral Armored Ribcage + Exposed Singularity Chest Core
+  ctx.fillStyle = boss.frozen ? '#292118' : '#0b0616';
+  ctx.strokeStyle = boss.frozen ? '#ffcf5c' : boss.phase === 3 ? '#ff3e66' : '#8546e0';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(-58, 0);
-  ctx.quadraticCurveTo(-68, -110, -34, -185);
-  ctx.lineTo(34, -185);
-  ctx.quadraticCurveTo(68, -110, 58, 0);
+  ctx.moveTo(-62, 0);
+  ctx.quadraticCurveTo(-72, -115, -38, -190);
+  ctx.lineTo(38, -190);
+  ctx.quadraticCurveTo(72, -115, 62, 0);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
+  // Exposed Swirling Singularity Chest Core
+  RenderCache2D.drawGlow(ctx, boss.phase >= 2 ? 'crimson' : 'gold', 0, -115, 34, 0.85);
+  ctx.fillStyle = '#040208';
+  ctx.beginPath();
+  ctx.arc(0, -115, 13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = boss.phase === 3 ? '#ff5277' : '#ffd479';
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+
+  // 4 Articulated Titan Arms: Upper Scythe-Blades + Lower Slam-Gauntlets!
   for (const side of [-1, 1]) {
-    for (let arm = 0; arm < 2; arm++) {
-      const wave = Math.sin(elapsed * 2.7 + side + arm * 1.4) * 16;
-      const reach = 74 + arm * 24;
-      ctx.beginPath();
-      ctx.moveTo(side * 32, -155 + arm * 28);
-      ctx.quadraticCurveTo(side * (reach + 20), -110 + wave, side * reach, -26 + wave * 0.5);
-      ctx.lineTo(side * (reach - 14), -34 + wave * 0.5);
-      ctx.quadraticCurveTo(side * reach, -95 + wave, side * 22, -130 + arm * 28);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
+    const scytheAnim = boss.pattern === 'scythe' ? Math.sin(elapsed * 16) * 28 : Math.sin(elapsed * 2.5 + side) * 10;
+    // Upper Scythe Arm
+    ctx.strokeStyle = '#a864ff';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(side * 34, -172);
+    ctx.lineTo(side * 88, -198 + scytheAnim);
+    ctx.lineTo(side * 124, -125 + scytheAnim);
+    ctx.stroke();
+    // Glowing Void Scythe Blade
+    ctx.fillStyle = boss.phase >= 2 ? '#ff3e66' : '#d9a7ff';
+    ctx.beginPath();
+    ctx.moveTo(side * 124, -125 + scytheAnim);
+    ctx.lineTo(side * 155, -88 + scytheAnim);
+    ctx.lineTo(side * 112, -82 + scytheAnim);
+    ctx.closePath();
+    ctx.fill();
+
+    // Lower Slam Gauntlet Arm
+    const slamOff = boss.pattern === 'slam' ? 28 : Math.cos(elapsed * 2.9 + side) * 10;
+    ctx.fillStyle = '#150c26';
+    ctx.strokeStyle = '#7038c9';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(side * 30, -135);
+    ctx.lineTo(side * 72, -85 + slamOff);
+    ctx.lineTo(side * 66, -24 + slamOff);
+    ctx.lineTo(side * 44, -32 + slamOff);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
   }
 
+  // 14-Vertebra Scarred Bamboo Spine
   const maskX = boss.maskOffsetX;
   const maskY = boss.maskOffsetY;
-  const segs = 12;
+  const segs = 14;
   let prevX = 0;
-  let prevY = -182;
+  let prevY = -188;
 
   for (let i = 1; i <= segs; i++) {
     const t = i / segs;
-    const curve = Math.sin(t * Math.PI) * -48 + Math.sin(elapsed * 2.3 + t * 2) * 14;
+    const curve = Math.sin(t * Math.PI) * -52 + Math.sin(elapsed * 2.3 + t * 2) * 14;
     const nx = maskX * t + curve * (1 - t * 0.45);
-    const ny = prevY + (maskY - -182) / segs;
+    const ny = prevY + (maskY - -188) / segs;
 
     ctx.strokeStyle = '#0d0905';
-    ctx.lineWidth = 23;
+    ctx.lineWidth = 22;
     ctx.beginPath();
     ctx.moveTo(prevX, prevY);
     ctx.lineTo(nx, ny);
     ctx.stroke();
 
     ctx.strokeStyle = boss.frozen ? '#f2cb6b' : '#968552';
-    ctx.lineWidth = 15;
+    ctx.lineWidth = 14;
     ctx.beginPath();
     ctx.moveTo(prevX, prevY);
     ctx.lineTo(nx, ny);
@@ -819,13 +1169,23 @@ export function drawHollowStalkerBoss2D(
 
     ctx.fillStyle = '#40351d';
     ctx.beginPath();
-    ctx.arc(nx, ny, 10, 0, Math.PI * 2);
+    ctx.arc(nx, ny, 9.5, 0, Math.PI * 2);
     ctx.fill();
 
     prevX = nx;
     prevY = ny;
   }
 
+  // Horizontal Pendulum Scythe Sweep Telegraph & Cleave
+  if (boss.pattern === 'scythe' && boss.patternTimer > 0) {
+    ctx.fillStyle = boss.patternTimer < 0.35 ? 'rgba(255, 42, 85, 0.34)' : 'rgba(255, 42, 85, 0.12)';
+    ctx.fillRect(-520, -110, 520, 74);
+    ctx.strokeStyle = '#ff3e66';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(-520, -110, 520, 74);
+  }
+
+  // Sweeping Abyssal Laser
   if (boss.pattern === 'laser') {
     if (boss.patternTimer > 0.75) {
       ctx.strokeStyle = 'rgba(255, 42, 95, 0.75)';
@@ -833,10 +1193,7 @@ export function drawHollowStalkerBoss2D(
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(maskX, maskY);
-      ctx.lineTo(
-        maskX + Math.cos(boss.laserSweepAngle) * 1100,
-        maskY + Math.sin(boss.laserSweepAngle) * 1100
-      );
+      ctx.lineTo(maskX + Math.cos(boss.laserSweepAngle) * 1100, maskY + Math.sin(boss.laserSweepAngle) * 1100);
       ctx.stroke();
       ctx.setLineDash([]);
     } else if (boss.patternTimer > 0) {
@@ -853,8 +1210,9 @@ export function drawHollowStalkerBoss2D(
     }
   }
 
-  drawNohMask2D(ctx, maskX, maskY, 2.3, -1, boss.hitFlash > 0, boss.voidArmor, elapsed);
+  drawNohMask2D(ctx, maskX, maskY, 2.35, -1, boss.hitFlash > 0, boss.voidArmor, elapsed, boss.phase);
 
+  // Embedded Chrono-Spears
   if (boss.stasisDamage > 0 && boss.spearAngles.length > 0) {
     ctx.strokeStyle = '#ffe484';
     ctx.lineWidth = 4;
@@ -870,14 +1228,23 @@ export function drawHollowStalkerBoss2D(
     }
   }
 
-  if (boss.staggerTimer > 0) {
+  if (boss.clashWindowTimer > 0) {
+    RenderCache2D.drawGlow(ctx, 'gold', maskX, maskY, 72, 0.9);
+    ctx.fillStyle = '#fff3b8';
+    ctx.strokeStyle = '#140510';
+    ctx.lineWidth = 5;
+    ctx.font = '900 18px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.strokeText('⚔ BLADE CLASH! [LMB / Q]', maskX, maskY - 72);
+    ctx.fillText('⚔ BLADE CLASH! [LMB / Q]', maskX, maskY - 72);
+  } else if (boss.staggerTimer > 0) {
     ctx.fillStyle = '#ffe484';
     ctx.strokeStyle = '#140510';
     ctx.lineWidth = 5;
     ctx.font = '900 19px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
-    ctx.strokeText('MASK EXPOSED // [F] SUPERNOVA STRIKE!', maskX, maskY - 68);
-    ctx.fillText('MASK EXPOSED // [F] SUPERNOVA STRIKE!', maskX, maskY - 68);
+    ctx.strokeText('MASK EXPOSED // [F] OVERDRIVE OR SWORD!', maskX, maskY - 70);
+    ctx.fillText('MASK EXPOSED // [F] OVERDRIVE OR SWORD!', maskX, maskY - 70);
   }
 
   ctx.restore();

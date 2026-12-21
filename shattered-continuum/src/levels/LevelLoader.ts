@@ -1,3 +1,4 @@
+import { EnemyArchetype } from '../game2d/Entities2D';
 import rawLevel from './astraea9.ldtk.json';
 
 export type PlatformKind2D = 'dorm' | 'cliff' | 'ledge' | 'spire';
@@ -58,6 +59,7 @@ export interface EnemySpawnDef2D {
   x: number;
   y: number;
   elite: boolean;
+  archetype: EnemyArchetype;
 }
 
 export interface DiegeticRiftDef2D {
@@ -161,7 +163,10 @@ export function loadAstraeaLevel(): LoadedAstraeaLevel {
     checkpoints: rawLevel.checkpoints,
     destructibleCrystals: rawLevel.destructibleCrystals,
     ruinPillars: rawLevel.ruinPillars,
-    enemySpawns: rawLevel.enemySpawns,
+    enemySpawns: rawLevel.enemySpawns.map((s) => ({
+      ...s,
+      archetype: (s.archetype ?? 'stalker') as EnemyArchetype
+    })),
     diegeticRifts: {
       dorm: { ...rawLevel.diegeticRifts.dorm, id: 'dorm' },
       climax: { ...rawLevel.diegeticRifts.climax, id: 'climax' }

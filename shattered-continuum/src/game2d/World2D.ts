@@ -65,12 +65,14 @@ export class World2D {
     camX: number,
     elapsed: number,
     bossDefeated: boolean,
-    gravitySurge: boolean
+    gravitySurge: boolean,
+    viewW = this.logicalWidth,
+    viewH = this.logicalHeight
   ): void {
-    const w = this.logicalWidth;
-    const h = this.logicalHeight;
+    const w = viewW;
+    const h = viewH;
 
-    // 1. Pre-baked offscreen Astraea-9 dark-anime sky + tour-astraea.jpg blend (0ms runtime alloc)
+    // 1. Pre-baked offscreen Astraea-9 dark-anime sky (fills dynamic viewW x viewH cleanly!)
     RenderCache2D.drawAstraeaSkyBackdrop(ctx, camX, this.worldWidth, w, h);
 
     // Subtle atmospheric storm lightning flicker
@@ -89,10 +91,10 @@ export class World2D {
     }
     ctx.globalAlpha = 1;
 
-    // 2. Relativistic Black Hole & Fractured Colliding Moons
+    // 2. Relativistic Black Hole & Fractured Colliding Moons positioned cleanly inside viewW
     const bhScale = bossDefeated ? 0.72 : 1.0;
-    this.drawBlackHole(ctx, 290 - camX * 0.075, 172, 74 * bhScale, elapsed);
-    this.drawCollidingMoons(ctx, 1030 - camX * 0.095, 162, elapsed, bossDefeated);
+    this.drawBlackHole(ctx, w * 0.22 - camX * 0.06, 170, 72 * bhScale, elapsed);
+    this.drawCollidingMoons(ctx, w * 0.80 - camX * 0.08, 160, elapsed, bossDefeated);
 
     // 3. Dorm 4B Back Wall Framing in Zone 0 (x = 0..475)
     const dormWallRight = 475 - camX;
@@ -315,12 +317,15 @@ export class World2D {
     bossDefeated: boolean,
     movingPlatforms: MovingPlatformState2D[],
     checkpoints: CheckpointState2D[],
-    crystals: CrystalState2D[]
+    crystals: CrystalState2D[],
+    viewW = this.logicalWidth,
+    viewH = this.logicalHeight
   ): void {
     // 1. Static Dorm Floor + Craggy Obsidian Terrain & Floating Ledges
+    const groundFillH = Math.max(160, viewH - this.groundY + 60);
     for (const p of this.platforms) {
       const sx = p.x - camX;
-      if (sx + p.w < -80 || sx > this.logicalWidth + 80) continue;
+      if (sx + p.w < -80 || sx > viewW + 80) continue;
 
       ctx.save();
       ctx.translate(sx, p.y);
@@ -328,11 +333,16 @@ export class World2D {
       ctx.strokeStyle = '#05040c';
       ctx.lineWidth = 2.5;
 
-      ctx.beginPath();
-      p.jaggedProfile.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      if (p.kind !== 'ledge') {
+        ctx.fillRect(0, 0, p.w, groundFillH);
+        ctx.strokeRect(0, 0, p.w, groundFillH);
+      } else {
+        ctx.beginPath();
+        p.jaggedProfile.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
 
       ctx.strokeStyle = p.kind === 'dorm' ? '#8ee8ff' : '#56ecff';
       ctx.lineWidth = 2.5;
@@ -347,14 +357,14 @@ export class World2D {
         for (let px = 45; px < p.w - 30; px += 72) {
           ctx.beginPath();
           ctx.moveTo(px, 8);
-          ctx.lineTo(px, 120);
+          ctx.lineTo(px, Math.min(groundFillH, 240));
           ctx.stroke();
         }
       } else if (p.kind !== 'ledge') {
         ctx.strokeStyle = 'rgba(75, 238, 255, 0.45)';
         ctx.lineWidth = 1.8;
         for (let fx = 65; fx < p.w - 45; fx += 145) {
-          if (sx + fx < -60 || sx + fx > this.logicalWidth + 60) continue;
+          if (sx + fx < -60 || sx + fx > viewW + 60) continue;
           ctx.beginPath();
           ctx.moveTo(fx, 6);
           ctx.lineTo(fx - 15, 38);
@@ -369,7 +379,7 @@ export class World2D {
     // 2. Moving Crystal Hover Platforms
     for (const mp of movingPlatforms) {
       const sx = mp.x - camX;
-      if (sx + mp.w < -60 || sx > this.logicalWidth + 60) continue;
+      if (sx + mp.w < -60 || sx > viewW + 60) continue;
       RenderCache2D.drawGlow(ctx, 'cyan', sx + mp.w * 0.5, mp.y + mp.h + 6, 44, 0.35);
       ctx.save();
       ctx.fillStyle = '#1b223d';
@@ -389,7 +399,7 @@ export class World2D {
     // 3. Void Updraft Geysers
     for (const g of this.level.voidGeysers) {
       const sx = g.x - camX;
-      if (sx < -60 || sx > this.logicalWidth + 60) continue;
+      if (sx < -60 || sx > viewW + 60) continue;
       const pulse = 0.75 + Math.sin(elapsed * 6 + g.x) * 0.25;
       RenderCache2D.drawGlow(ctx, 'cyan', sx, g.y - 26, 36 * pulse, 0.45);
       ctx.save();
@@ -410,7 +420,7 @@ export class World2D {
     // 4. Earth Anchor Checkpoints
     for (const cp of checkpoints) {
       const sx = cp.x - camX;
-      if (sx < -80 || sx > this.logicalWidth + 80) continue;
+      if (sx < -80 || sx > viewW + 80) continue;
       RenderCache2D.drawGlow(ctx, cp.activated ? 'emerald' : 'cyan', sx, cp.y - 46, 32, cp.activated ? 0.7 : 0.3);
       ctx.save();
       ctx.strokeStyle = cp.activated ? '#4af2a1' : '#527394';
@@ -434,13 +444,13 @@ export class World2D {
     // 5. Destructible Cyan Crystal Clusters
     for (const c of crystals) {
       const sx = c.x - camX;
-      if (sx < -80 || sx > this.logicalWidth + 80) continue;
+      if (sx < -80 || sx > viewW + 80) continue;
       this.drawCrystalCluster(ctx, sx, c.y, c.scale, c.hitFlash > 0);
     }
 
     // 6. Astraea Stellar Core Pedestal
     const pedX = this.level.stellarCoreX - camX;
-    if (pedX > -120 && pedX < this.logicalWidth + 120) {
+    if (pedX > -120 && pedX < viewW + 120) {
       ctx.fillStyle = '#1b1d33';
       ctx.strokeStyle = '#07050f';
       ctx.lineWidth = 3;
@@ -473,7 +483,7 @@ export class World2D {
     // 7. Creeping Floor Mist (drawn smoothly in cliff zones)
     for (const m of this.mistClouds) {
       const mx = ((m.x + elapsed * m.speed) % this.worldWidth) - camX;
-      if (mx < -160 || mx > this.logicalWidth + 160) continue;
+      if (mx < -160 || mx > viewW + 160) continue;
       const wx = mx + camX;
       if (wx < 480 || (wx > 1880 && wx < 3320)) continue;
       ctx.fillStyle = 'rgba(130, 185, 235, 0.14)';
@@ -486,8 +496,10 @@ export class World2D {
     for (const c of this.cinders) {
       c.x += c.vx * dt;
       c.y += c.vy * dt;
-      if (c.x < -10) c.x = this.logicalWidth + 10;
-      if (c.y < -10) c.y = this.logicalHeight + 10;
+      if (c.x < -10) c.x = viewW + 10;
+      if (c.y < -10) c.y = viewH + 10;
+      if (c.x > viewW + 12) c.x = -8;
+      if (c.y > viewH + 12) c.y = -8;
       ctx.globalAlpha = 0.5;
       ctx.fillStyle = c.color;
       ctx.fillRect(c.x, c.y, 2.2, 2.2);

@@ -12,7 +12,9 @@ import {
   Boss2D,
   CheckpointState2D,
   CrystalState2D,
+  EnemyArchetype,
   FloatingText2D,
+  FloorEruption2D,
   GroundShockwave2D,
   HeroId,
   Meteor2D,
@@ -44,13 +46,11 @@ export interface ArenaCallbacks {
 const FIXED_DT = 1 / 60;
 
 /**
- * Zero-Latency Fixed-Timestep 2D Action-Platformer Engine (Astraea-9):
- * - LittleJS-style 60Hz deterministic accumulator + render interpolation & RenderCache2D blitting
- * - Godot / platformer physics: accel/friction, 2.3x turn boost, variable jump cut, apex hang,
- *   coyote time, jump buffer, ledge corner-snap, moving platforms, Void updraft geysers, checkpoints
- * - Kaplay / Phaser Dual-Hero Tag-Swap ([1] KAEL ranged Lances | [2] VEX Twin Blade melee + orb slice)
- * - Diegetic In-World Video Rifts: act1_video.mp4 in Zone 0 & rift_finale.mp4 in Zone 3 sky
- * - Post-Boss Endless Rift Wave Survival & Dirty-Checked Bitburner Comms HUD
+ * Responsive Fixed-60Hz Action-Platformer Engine (Astraea-9):
+ * - Zero edge-cropping dynamic viewport scaling (`viewW x viewH` adapts smoothly to any browser window)
+ * - Clean pause/blur input hygiene & un-stalled Boss/Shockwave/Eruption update loops
+ * - Hero Powers: 3/4-Hit Sword Combos + Crescent Waves, Aerial Plunge Slam, Pogo-Vault, Active Aether Shield & Perfect Parry [Q], Phantom Dodge Bullet-Time + Phantom Edge [Shift/RMB], Chrono-Stasis [E], Overdrive [F], Tag-Swap [Tab/1/2]
+ * - 3 Distinct Villain AI Archetypes (`stalker`, `wraith`, `weaver`) + 3-Phase Hollow Stalker Boss with Poise Break & Blade Clash
  */
 export class ArenaGame2D {
   private canvas: HTMLCanvasElement;
@@ -67,6 +67,10 @@ export class ArenaGame2D {
   private accumulator = 0;
   private elapsed = 0;
   private fps = 60;
+
+  // Responsive dynamic logical viewport (prevents aspect cutoffs on any screen!)
+  private viewW = 1280;
+  private viewH = 720;
   private camX = 0;
   private camY = 0;
   private shakeTimer = 0;
@@ -87,12 +91,13 @@ export class ArenaGame2D {
   };
 
   private player!: PlayerState2D;
-  private respawnX = 180;
+  private respawnX = 195;
   private respawnY = 585;
   private mimics: Mimic2D[] = [];
   private meteors: Meteor2D[] = [];
   private projectiles: Projectile2D[] = [];
   private shockwaves: GroundShockwave2D[] = [];
+  private eruptions: FloorEruption2D[] = [];
   private slashFX: SlashFX2D[] = [];
   private shards: Shard2D[] = [];
   private particles: Particle2D[] = [];
@@ -108,7 +113,8 @@ export class ArenaGame2D {
   private domeRadius = 305;
   private domeTimer = 0;
   private domeCooldown = 0;
-  private chirpCooldown = 0;
+  private shieldPulseCooldown = 0;
+  private shieldHeld = false;
   private meteorSpawnTimer = 0.8;
 
   private supernovaCharge = 35;
@@ -118,7 +124,6 @@ export class ArenaGame2D {
   private bossDefeatHoldTimer = 0;
   private climaxTriggered = false;
 
-  // Endless Rift Wave Survival after Boss Victory
   public endlessWaveActive = false;
   private waveNumber = 0;
   private waveCooldown = 0;
@@ -132,7 +137,6 @@ export class ArenaGame2D {
   private lastReportedNearRift: RiftKind | null | undefined = undefined;
   private lastReportedClimaxOpen = false;
 
-  // 1:1 Hardware Cursor Mapping
   private keys = new Set<string>();
   private mouseLogicalX = 640;
   private mouseLogicalY = 360;
@@ -143,7 +147,6 @@ export class ArenaGame2D {
   private fireHeld = false;
   private mobileMoveX = 0;
 
-  // Bitburner 3-line rolling comms & dirty-checked HUD cache
   private commsLines: string[] = [];
   private lastHud = {
     zone: '',
@@ -153,15 +156,17 @@ export class ArenaGame2D {
     fps: '',
     hpText: '',
     hpPct: '',
+    shieldText: '',
+    shieldPct: '',
     stasis: '',
     bossVisible: false,
     bossPct: '',
+    bossPoisePct: '',
     bossTag: '',
     dashCd: '',
+    shieldCd: '',
     freezeCd: '',
-    chirpCd: '',
-    novaPct: '',
-    hero: '' as string
+    novaPct: ''
   };
 
   // HUD DOM refs
@@ -173,18 +178,23 @@ export class ArenaGame2D {
   private elFps = document.getElementById('hud-fps');
   private elHpText = document.getElementById('hud-hp-text')!;
   private elHpBar = document.getElementById('hud-hp-bar')!;
+  private elShieldText = document.getElementById('hud-shield-text');
+  private elShieldBar = document.getElementById('hud-shield-bar');
   private elStasis = document.getElementById('hud-stasis')!;
   private elComms = document.getElementById('hud-comms-text')!;
   private elBossWrap = document.getElementById('boss-bar-wrap')!;
   private elBossBar = document.getElementById('boss-hp-bar')!;
+  private elBossPoiseBar = document.getElementById('boss-poise-bar');
   private elBossTag = document.getElementById('boss-armor-tag')!;
   private elCdDash = document.getElementById('cd-dash')!;
+  private elCdShield = document.getElementById('cd-shield');
   private elCdFreeze = document.getElementById('cd-freeze')!;
-  private elCdChirp = document.getElementById('cd-chirp')!;
+  private elCdChirp = document.getElementById('cd-chirp');
   private elCdNova = document.getElementById('cd-nova')!;
   private elSlotDash = document.getElementById('slot-dash')!;
+  private elSlotShield = document.getElementById('slot-shield');
   private elSlotFreeze = document.getElementById('slot-freeze')!;
-  private elSlotChirp = document.getElementById('slot-chirp')!;
+  private elSlotChirp = document.getElementById('slot-chirp');
   private elSlotNova = document.getElementById('slot-nova')!;
   private elMobile = document.getElementById('mobile-controls')!;
 
@@ -198,8 +208,16 @@ export class ArenaGame2D {
       this.world.level.diegeticRifts.dorm,
       this.world.level.diegeticRifts.climax
     );
+    this.syncViewportMetrics();
     this.resetWorldState('dorm');
     this.bindInput();
+  }
+
+  private clearHeldInputs(): void {
+    this.keys.clear();
+    this.fireHeld = false;
+    this.shieldHeld = false;
+    this.mobileMoveX = 0;
   }
 
   private bindInput(): void {
@@ -213,6 +231,11 @@ export class ArenaGame2D {
     };
 
     window.addEventListener('resize', () => this.syncViewportMetrics());
+    window.addEventListener('blur', () => this.clearHeldInputs());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.clearHeldInputs();
+    });
+
     window.addEventListener('mousemove', (e) => updateMouse(e.clientX, e.clientY));
     this.canvas.addEventListener('mousedown', (e) => {
       if (!this.active || this.paused) return;
@@ -250,7 +273,10 @@ export class ArenaGame2D {
       } else if (e.code === 'KeyE') {
         this.castTimeFreeze();
       } else if (e.code === 'KeyQ') {
-        this.castRadiantChirp();
+        if (!e.repeat) {
+          this.activateShieldOrParry();
+        }
+        this.shieldHeld = true;
       } else if (e.code === 'KeyF') {
         this.castSupernovaStrike();
       } else if (e.code === 'Tab') {
@@ -260,7 +286,7 @@ export class ArenaGame2D {
         this.swapHero('kael');
       } else if (e.code === 'Digit2') {
         this.swapHero('vex');
-      } else if (e.code === 'Enter' && this.climaxTriggered && this.player.x >= 3600) {
+      } else if (e.code === 'Enter' && this.climaxTriggered && this.player.x >= 3500) {
         this.enterNextWorldPortal();
       }
     });
@@ -269,10 +295,11 @@ export class ArenaGame2D {
       this.keys.delete(e.code);
       if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') {
         this.player.jumpHeld = false;
-        // Godot variable jump height: cutting jump short yields crisp precision hops
         if (this.player.vy < -230) {
           this.player.vy *= 0.52;
         }
+      } else if (e.code === 'KeyQ') {
+        this.shieldHeld = false;
       }
     });
 
@@ -301,8 +328,12 @@ export class ArenaGame2D {
             this.player.jumpHeld = true;
           }
           if (act === 'dash') this.triggerDash();
+          if (act === 'shield') {
+            this.activateShieldOrParry();
+            this.shieldHeld = true;
+          }
           if (act === 'freeze') this.castTimeFreeze();
-          if (act === 'chirp') this.castRadiantChirp();
+          if (act === 'chirp') this.activateShieldOrParry();
           if (act === 'nova') this.castSupernovaStrike();
           if (act === 'swap') this.swapHero();
           if (act === 'fire') {
@@ -313,6 +344,7 @@ export class ArenaGame2D {
         btn.addEventListener('touchend', () => {
           if (act === 'fire') this.fireHeld = false;
           if (act === 'jump') this.player.jumpHeld = false;
+          if (act === 'shield') this.shieldHeld = false;
         });
       });
     }
@@ -322,16 +354,29 @@ export class ArenaGame2D {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
     const vw = Math.max(320, window.innerWidth || 1280);
     const vh = Math.max(240, window.innerHeight || 720);
+    const aspect = vw / vh;
+
+    // Responsive logical view frustum matching the user's window aspect (ZERO edge crop!)
+    if (aspect >= 1.22) {
+      this.viewH = 720;
+      this.viewW = Math.min(1680, Math.round(720 * aspect));
+    } else {
+      this.viewW = 920;
+      this.viewH = Math.min(1150, Math.round(920 / Math.max(0.55, aspect)));
+    }
+
     const cw = Math.floor(vw * dpr);
     const ch = Math.floor(vh * dpr);
+    const scale = Math.min(cw / this.viewW, ch / this.viewH);
     this.renderDpr = dpr;
-    this.renderScale = Math.max(cw / this.world.logicalWidth, ch / this.world.logicalHeight);
-    this.renderOffsetX = (cw - this.world.logicalWidth * this.renderScale) / 2;
-    this.renderOffsetY = (ch - this.world.logicalHeight * this.renderScale) / 2;
+    this.renderScale = scale;
+    this.renderOffsetX = (cw - this.viewW * scale) * 0.5;
+    this.renderOffsetY = (ch - this.viewH * scale) * 0.5;
   }
 
   public start(mode: StartMode2D = 'dorm'): void {
     this.stop();
+    this.clearHeldInputs();
     this.resetWorldState(mode);
     this.syncViewportMetrics();
     this.active = true;
@@ -367,6 +412,7 @@ export class ArenaGame2D {
 
   public setPaused(p: boolean): void {
     this.paused = p;
+    if (p) this.clearHeldInputs();
   }
 
   public getFps(): number {
@@ -403,11 +449,6 @@ export class ArenaGame2D {
     this.diegeticRift.replay(k);
   }
 
-  public getRiftVideoElement(kind?: RiftKind): HTMLVideoElement {
-    const k = kind ?? (this.climaxTriggered ? 'climax' : 'dorm');
-    return this.diegeticRift.getVideoElement(k);
-  }
-
   public swapHero(target?: HeroId): void {
     if (!this.active || this.paused) return;
     if (this.player.tagCooldown > 0) return;
@@ -415,19 +456,19 @@ export class ArenaGame2D {
     if (nextHero === this.player.hero) return;
 
     this.player.hero = nextHero;
-    this.player.tagCooldown = 1.05;
-    this.player.fireCooldown = 0.05;
+    this.player.tagCooldown = 0.95;
+    this.player.fireCooldown = 0.04;
     this.player.invulnTimer = Math.max(this.player.invulnTimer, 0.35);
 
     this.sfx.playRadiantChirp();
     this.triggerShake(6, 0.16);
     const shockColor = nextHero === 'vex' ? '#ff4f79' : '#5cecff';
-    this.spawnBurst(this.player.x, this.player.y - 58, shockColor, 22, 290);
+    this.spawnBurst(this.player.x, this.player.y - 58, shockColor, 18, 280);
     this.slashFX.push({
       x: this.player.x,
       y: this.player.y - 58,
       angle: 0,
-      radius: 135,
+      radius: 140,
       life: 0.24,
       maxLife: 0.24,
       color: shockColor
@@ -435,27 +476,26 @@ export class ArenaGame2D {
     this.addFloatText(
       this.player.x,
       this.player.y - 124,
-      nextHero === 'vex' ? 'TAG IN: VEX [BLADES]' : 'TAG IN: KAEL [LANCE]',
+      nextHero === 'vex' ? 'TAG IN: VEX [KATANAS]' : 'TAG IN: KAEL [SABER]',
       shockColor,
       1.2
     );
 
-    // Continuum Tag Shockwave hits nearby Mimics & Crystals
     for (let i = this.mimics.length - 1; i >= 0; i--) {
-      if (Math.hypot(this.mimics[i].x - this.player.x, this.mimics[i].y - this.player.y) < 190) {
-        this.damageMimic(i, 32, false);
+      if (Math.hypot(this.mimics[i].x - this.player.x, this.mimics[i].y - this.player.y) < 195) {
+        this.damageMimic(i, 36, true, true);
       }
     }
     for (let ci = this.crystals.length - 1; ci >= 0; ci--) {
-      if (Math.hypot(this.crystals[ci].x - this.player.x, this.crystals[ci].y - this.player.y) < 190) {
+      if (Math.hypot(this.crystals[ci].x - this.player.x, this.crystals[ci].y - this.player.y) < 195) {
         this.damageCrystal(ci, 40);
       }
     }
 
     this.pushComms(
       nextHero === 'vex'
-        ? 'HERO #2 VEX // TWIN BLADES SLICE VOID ORBS OUT OF AIR!'
-        : 'HERO #1 KAEL // COSMIC PLASMA LANCES & SUPERNOVA!'
+        ? 'HERO #2 VEX // 4-HIT KATANA FLURRY + JET JUMP!'
+        : 'HERO #1 KAEL // ASTRAL SABER + PLASMA LANCES!'
     );
     this.callbacks.onHeroChanged?.(nextHero);
   }
@@ -470,43 +510,62 @@ export class ArenaGame2D {
     this.endlessWaveActive = true;
     this.waveNumber = 0;
     this.waveCooldown = 0.2;
-    this.pushComms('ENDLESS BREACH // VOID SWARMS POURING FROM RIFT!');
+    this.pushComms('ENDLESS BREACH // WRAITHS, WEAVERS & STALKERS INCOMING!');
   }
 
   private spawnEndlessWave(): void {
     this.waveNumber++;
     this.callbacks.onWaveUpdate?.(this.waveNumber);
     const count = Math.min(8, 3 + this.waveNumber);
+    const types: EnemyArchetype[] = ['stalker', 'wraith', 'weaver'];
     for (let i = 0; i < count; i++) {
-      const side = i % 2 === 0 ? 1 : -1;
-      const sx = 3420 + (i / count) * 980 + side * 40;
+      const sx = 3440 + (i / count) * 920;
+      const arch = types[i % types.length];
       const elite = this.waveNumber >= 2 && i % 2 === 1;
-      this.mimics.push({
-        id: this.nextMimicId++,
-        x: Math.max(3370, Math.min(4580, sx)),
-        y: this.world.groundY,
-        vx: 0,
-        facing: sx > this.player.x ? -1 : 1,
-        state: 'STALK',
-        hp: elite ? 120 + this.waveNumber * 12 : 70 + this.waveNumber * 8,
-        maxHp: elite ? 120 + this.waveNumber * 12 : 70 + this.waveNumber * 8,
-        stateTimer: 0,
-        attackCooldown: 1.0,
-        lungeTelegraph: 0,
-        lungeStrike: 0,
-        neckExtension: 0,
-        swayPhase: Math.random() * Math.PI * 2,
-        hitFlash: 0,
-        frozen: false,
-        stasisDamage: 0,
-        spearAngles: [],
-        isElite: elite,
-        crackPopTimer: 0
-      });
+      this.mimics.push(this.makeEnemy(this.nextMimicId++, sx, this.world.groundY, arch, elite, this.waveNumber * 12));
     }
     this.addFloatText(this.player.x, this.player.y - 135, `RIFT WAVE ${this.waveNumber}!`, '#ff4f79', 1.35);
-    this.pushComms(`RIFT WAVE ${this.waveNumber} // ${count} VOID MIMICS BREACHED!`);
+    this.pushComms(`RIFT WAVE ${this.waveNumber} // ${count} MULTIVERSE FOES BREACHED!`);
     this.sfx.playBambooCrack();
+  }
+
+  private makeEnemy(
+    id: number,
+    x: number,
+    y: number,
+    archetype: EnemyArchetype,
+    elite: boolean,
+    hpBonus = 0
+  ): Mimic2D {
+    const baseHp = archetype === 'wraith' ? 115 : archetype === 'weaver' ? 95 : 85;
+    const maxHp = baseHp + (elite ? 45 : 0) + hpBonus;
+    return {
+      id,
+      archetype,
+      x,
+      y,
+      vx: 0,
+      facing: -1,
+      state: archetype === 'stalker' ? 'STALK' : 'LUNGE',
+      hp: maxHp,
+      maxHp,
+      stateTimer: 0,
+      attackCooldown: 1.0,
+      guardTimer: 0,
+      aegisHp: archetype === 'weaver' ? 55 : 0,
+      maxAegisHp: archetype === 'weaver' ? 55 : 0,
+      dashSlashTimer: 0,
+      lungeTelegraph: 0,
+      lungeStrike: 0,
+      neckExtension: archetype === 'stalker' ? 0 : 1,
+      swayPhase: Math.random() * Math.PI * 2,
+      hitFlash: 0,
+      frozen: false,
+      stasisDamage: 0,
+      spearAngles: [],
+      isElite: elite,
+      crackPopTimer: 0
+    };
   }
 
   private resetWorldState(mode: StartMode2D): void {
@@ -530,12 +589,20 @@ export class ArenaGame2D {
       aimAngle: 0,
       hp: 100,
       maxHp: 100,
+      shieldActive: false,
+      shieldEnergy: 100,
+      maxShieldEnergy: 100,
+      shieldParryTimer: 0,
+      shieldRegenDelay: 0,
+      shieldBrokenTimer: 0,
       grounded: true,
       jumpHeld: false,
       jumpsLeft: maxJumps,
       maxJumps,
       coyoteTimer: 0,
       jumpBufferTimer: 0,
+      plungeActive: false,
+      phantomEdgeTimer: 0,
       dashTimer: 0,
       dashCooldown: 0,
       tagCooldown: 0,
@@ -560,12 +627,12 @@ export class ArenaGame2D {
       karySwoopTimer: 0
     };
 
-    this.camX = Math.max(0, Math.min(this.world.worldWidth - this.world.logicalWidth, this.player.x - 360));
-    this.camY = 0;
+    this.camX = Math.max(0, Math.min(this.world.worldWidth - this.viewW, this.player.x - this.viewW * 0.28));
+    this.camY = Math.max(-420, Math.min(45, this.world.groundY - this.viewH * 0.81));
     this.domeActive = false;
     this.domeTimer = 0;
     this.domeCooldown = 0;
-    this.chirpCooldown = 0;
+    this.shieldPulseCooldown = 0;
     this.supernovaCharge = mode === 'boss' || mode === 'rift' ? 75 : 35;
     this.supernovaBeamTimer = 0;
     this.bossDefeatHoldTimer = 0;
@@ -598,6 +665,7 @@ export class ArenaGame2D {
     this.meteors = [];
     this.projectiles = [];
     this.shockwaves = [];
+    this.eruptions = [];
     this.slashFX = [];
     this.shards = [];
     this.particles = [];
@@ -622,27 +690,32 @@ export class ArenaGame2D {
       hitFlash: 0
     }));
 
-    this.mimics = mode === 'boss' || mode === 'rift' ? [] : this.createStageMimics();
+    this.mimics = mode === 'boss' || mode === 'rift'
+      ? []
+      : lvl.enemySpawns.map((sp, idx) => this.makeEnemy(idx + 1, sp.x, sp.y, sp.archetype, sp.elite));
 
     this.boss = {
       active: mode === 'boss',
       defeated: mode === 'rift',
       x: lvl.bossSpawnX,
       y: lvl.groundY,
-      hp: 520,
-      maxHp: 520,
+      hp: 780,
+      maxHp: 780,
       phase: 1,
+      poise: 0,
+      maxPoise: 100,
       voidArmor: false,
       staggerTimer: 0,
       supernovaReady: false,
-      attackTimer: 1.6,
-      boulderTimer: 2.2,
+      attackTimer: 1.5,
+      boulderTimer: 2.4,
       hitFlash: 0,
       frozen: false,
       stasisDamage: 0,
       spearAngles: [],
       pattern: 'idle',
       patternTimer: 0,
+      clashWindowTimer: 0,
       laserSweepAngle: Math.PI,
       maskOffsetX: -48,
       maskOffsetY: -345,
@@ -652,42 +725,17 @@ export class ArenaGame2D {
     this.commsLines = [];
     if (mode === 'dorm') {
       this.pushComms('DORM 4B FRACTURE // WALK RIGHT INTO ASTRAEA-9!');
-      this.pushComms('TIP // [TAB] SWAP HEROES KAEL <-> VEX ANYTIME!');
+      this.pushComms('POWERS // LMB SWORD • HOLD Q SHIELD • S+LMB PLUNGE • TAB VEX');
     } else if (mode === 'boss') {
       this.elBossWrap.classList.remove('hidden');
-      this.pushComms('HOLLOW STALKER // [Q] PARRY ORBS • [E] STASIS • [TAB] VEX');
+      this.pushComms('HOLLOW STALKER // BLOCK/PARRY [Q] • BUILD POISE • CLASH SWORDS!');
     } else if (mode === 'rift') {
       this.elBossWrap.classList.add('hidden');
-      this.pushComms('BREACH OPEN // WALK RIGHT TO LEAP OR [∞ WAVES]!');
+      this.pushComms('BREACH OPEN // WALK RIGHT TO LEAP OR LAUNCH [∞ WAVES]!');
     } else {
       this.elBossWrap.classList.add('hidden');
-      this.pushComms('ASTRAEA-9 // [LMB] ATTACK • [SHIFT] DASH • [TAB] HERO SWAP');
+      this.pushComms('ASTRAEA-9 // SWORD BREAKS WRAITH GUARD • S+ATK PLUNGE!');
     }
-  }
-
-  private createStageMimics(): Mimic2D[] {
-    return this.world.level.enemySpawns.map((sp, idx) => ({
-      id: idx + 1,
-      x: sp.x,
-      y: sp.y,
-      vx: 0,
-      facing: -1,
-      state: 'STALK',
-      hp: sp.elite ? 125 : 75,
-      maxHp: sp.elite ? 125 : 75,
-      stateTimer: 0,
-      attackCooldown: 1.1,
-      lungeTelegraph: 0,
-      lungeStrike: 0,
-      neckExtension: 0,
-      swayPhase: Math.random() * Math.PI * 2,
-      hitFlash: 0,
-      frozen: false,
-      stasisDamage: 0,
-      spearAngles: [],
-      isElite: sp.elite,
-      crackPopTimer: 0
-    }));
   }
 
   private pushComms(msg: string): void {
@@ -721,7 +769,7 @@ export class ArenaGame2D {
 
   private registerComboHit(amount = 1): void {
     this.comboCount += amount;
-    this.comboTimer = 3.2;
+    this.comboTimer = 3.4;
   }
 
   private getRankLabel(): string {
@@ -735,8 +783,9 @@ export class ArenaGame2D {
 
   private triggerDash(): void {
     if (this.player.dashCooldown > 0) return;
-    this.player.dashTimer = 0.18;
-    this.player.dashCooldown = this.player.hero === 'vex' ? 0.78 : 0.92;
+    this.player.dashTimer = 0.19;
+    this.player.dashCooldown = this.player.hero === 'vex' ? 0.74 : 0.88;
+    this.player.plungeActive = false;
 
     const moveDir =
       (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) -
@@ -746,7 +795,7 @@ export class ArenaGame2D {
     } else {
       this.player.facing = this.mouseLogicalX + this.camX >= this.player.x ? 1 : -1;
     }
-    this.player.vy = Math.min(this.player.vy, 28);
+    this.player.vy = Math.min(this.player.vy, 24);
     this.sfx.playDash();
     this.spawnBurst(
       this.player.x,
@@ -756,19 +805,19 @@ export class ArenaGame2D {
       240
     );
 
-    // Perfect-Dodge Bullet-Time Check ("Continuum Counter")
+    // Phantom Dodge near threats -> Bullet-Time + Dash Reset + PHANTOM EDGE 2.4x Sword Buff!
     const px = this.player.x;
     const py = this.player.y - 54;
     let nearThreat = false;
     for (const pr of this.projectiles) {
-      if (!pr.fromPlayer && Math.hypot(pr.x - px, pr.y - py) < 80) {
+      if (!pr.fromPlayer && Math.hypot(pr.x - px, pr.y - py) < 88) {
         nearThreat = true;
         break;
       }
     }
     if (!nearThreat) {
       for (const sw of this.shockwaves) {
-        if (Math.abs(sw.x - px) < 72 && this.player.y > sw.y - 72) {
+        if (Math.abs(sw.x - px) < 76 && this.player.y > sw.y - 76) {
           nearThreat = true;
           break;
         }
@@ -776,7 +825,18 @@ export class ArenaGame2D {
     }
     if (!nearThreat) {
       for (const m of this.mimics) {
-        if ((m.lungeTelegraph > 0 || m.lungeStrike > 0) && Math.hypot(m.x - px, m.y - this.player.y) < 130) {
+        if (
+          (m.lungeTelegraph > 0 || m.lungeStrike > 0 || m.dashSlashTimer > 0) &&
+          Math.hypot(m.x - px, m.y - this.player.y) < 138
+        ) {
+          nearThreat = true;
+          break;
+        }
+      }
+    }
+    if (!nearThreat) {
+      for (const er of this.eruptions) {
+        if (Math.abs(er.x - px) < er.width) {
           nearThreat = true;
           break;
         }
@@ -784,77 +844,71 @@ export class ArenaGame2D {
     }
 
     if (nearThreat && this.bulletTimeTimer <= 0) {
-      this.bulletTimeTimer = 0.38;
+      this.bulletTimeTimer = 0.55;
       this.player.dashCooldown = 0;
-      this.supernovaCharge = Math.min(100, this.supernovaCharge + 22);
+      this.player.phantomEdgeTimer = 3.5;
+      this.supernovaCharge = Math.min(100, this.supernovaCharge + 24);
       this.registerComboHit(3);
       this.sfx.playTimeFreeze();
-      this.addFloatText(px, py - 35, 'CONTINUUM COUNTER!', '#5cecff', 1.25);
+      this.addFloatText(px, py - 38, 'PHANTOM DODGE // EDGE 2.4x!', '#ffd479', 1.25);
     }
   }
 
   private tryPrimaryAttack(): void {
     if (this.player.fireCooldown > 0) return;
 
-    if (this.player.hero === 'vex') {
-      this.performVexSlash();
+    // Holding Down + Attack in mid-air -> AERIAL PLUNGE SLAM!
+    if (!this.player.grounded && (this.keys.has('KeyS') || this.keys.has('ArrowDown')) && !this.player.plungeActive) {
+      this.player.plungeActive = true;
+      this.player.vy = 1150;
+      this.player.fireCooldown = 0.35;
+      this.sfx.playSwordSlash(2);
+      this.addFloatText(this.player.x, this.player.y - 95, 'METEOR PLUNGE!', '#ffd479', 1.15);
       return;
     }
 
-    this.player.fireCooldown = 0.105;
-    this.player.shotCount++;
-    const isPiercing = this.player.shotCount % 4 === 0;
-    const baseDmg = 26 + this.upgrades.cosmicHeartLevel * 9;
-    const speedBolt = isPiercing ? 1340 : 1200;
-    this.projectiles.push({
-      x: this.player.x + Math.cos(this.player.aimAngle) * 28,
-      y: this.player.y - 76 + Math.sin(this.player.aimAngle) * 28,
-      vx: Math.cos(this.player.aimAngle) * speedBolt,
-      vy: Math.sin(this.player.aimAngle) * speedBolt,
-      fromPlayer: true,
-      isPiercing,
-      damage: isPiercing ? Math.round(baseDmg * 1.6) : baseDmg,
-      radius: isPiercing ? 13 : 9,
-      life: 1.3
-    });
-    this.sfx.playCosmicBolt();
+    this.performSwordAndCastCombo();
   }
 
-  private performVexSlash(): void {
-    this.player.fireCooldown = 0.21;
-    this.player.meleeComboTimer = 0.72;
+  private performSwordAndCastCombo(): void {
+    const isVex = this.player.hero === 'vex';
+    this.player.fireCooldown = isVex ? 0.17 : 0.21;
+    this.player.meleeComboTimer = 0.78;
     this.player.meleeComboStep = ((this.player.meleeComboStep + 1) % 3) as 0 | 1 | 2;
     this.player.slashArcTimer = 0.16;
     this.player.slashArcAngle = this.player.aimAngle;
 
-    // Slight forward momentum snap for snappy melee feel
-    if (!this.player.grounded) {
-      this.player.vy = Math.min(this.player.vy, 65);
+    const phantomMult = this.player.phantomEdgeTimer > 0 ? 2.4 : 1.0;
+    if (this.player.phantomEdgeTimer > 0) {
+      this.player.phantomEdgeTimer = 0;
     }
 
-    const stepDmg = (this.player.meleeComboStep === 2 ? 48 : 34) + this.upgrades.cosmicHeartLevel * 10;
-    const sx = this.player.x + Math.cos(this.player.aimAngle) * 72;
-    const sy = this.player.y - 62 + Math.sin(this.player.aimAngle) * 72;
+    const baseMelee =
+      ((isVex ? 36 : 38) + (this.player.meleeComboStep === 2 ? 16 : 0) + this.upgrades.cosmicHeartLevel * 10) *
+      phantomMult;
+    const reach = isVex ? 148 : 140;
+    const hitCx = this.player.x + Math.cos(this.player.aimAngle) * 68;
+    const hitCy = this.player.y - 62 + Math.sin(this.player.aimAngle) * 68;
 
     this.slashFX.push({
-      x: this.player.x + Math.cos(this.player.aimAngle) * 32,
-      y: this.player.y - 62 + Math.sin(this.player.aimAngle) * 32,
+      x: this.player.x + Math.cos(this.player.aimAngle) * 28,
+      y: this.player.y - 62 + Math.sin(this.player.aimAngle) * 28,
       angle: this.player.aimAngle,
-      radius: this.player.meleeComboStep === 2 ? 122 : 98,
+      radius: this.player.meleeComboStep === 2 ? 132 : 106,
       life: 0.18,
       maxLife: 0.18,
-      color: this.player.meleeComboStep === 2 ? '#ff4f79' : '#5cecff'
+      color: phantomMult > 1 ? '#ffd479' : isVex ? '#5cecff' : '#8ee8ff'
     });
-    this.sfx.playCosmicBolt();
+    this.sfx.playSwordSlash(this.player.meleeComboStep);
 
-    // Slice enemy Void Orbs out of the air!
+    // 1. Slice enemy Void Orbs out of mid-air!
     for (const pr of this.projectiles) {
-      if (!pr.fromPlayer && Math.hypot(pr.x - sx, pr.y - sy) <= 115) {
+      if (!pr.fromPlayer && Math.hypot(pr.x - hitCx, pr.y - hitCy) <= 122) {
         pr.fromPlayer = true;
         pr.parried = true;
-        pr.vx = Math.cos(this.player.aimAngle) * 980;
-        pr.vy = Math.sin(this.player.aimAngle) * 980;
-        pr.damage = 68;
+        pr.vx = Math.cos(this.player.aimAngle) * 1040;
+        pr.vy = Math.sin(this.player.aimAngle) * 1040;
+        pr.damage = 74;
         pr.life = 1.6;
         this.registerComboHit(2);
         this.supernovaCharge = Math.min(100, this.supernovaCharge + 10);
@@ -862,52 +916,187 @@ export class ArenaGame2D {
       }
     }
 
-    // Cleave Mimics inside slash reach
-    for (let i = this.mimics.length - 1; i >= 0; i--) {
-      const m = this.mimics[i];
-      const maskY = m.y - 82 - m.neckExtension * 124;
-      if (Math.hypot(m.x - sx, m.y - 52 - sy) < 118 || Math.hypot(m.x - sx, maskY - sy) < 115) {
-        this.hitstopTimer = Math.max(this.hitstopTimer, 0.018);
-        this.spawnBurst(m.x, m.y - 56, '#5cecff', 10, 210);
-        this.damageMimic(i, stepDmg, false);
-      }
-    }
-
-    // Break crystals cleanly with melee
-    for (let ci = this.crystals.length - 1; ci >= 0; ci--) {
-      const c = this.crystals[ci];
-      if (Math.hypot(c.x - sx, c.y - 28 - sy) < 115) {
-        this.damageCrystal(ci, stepDmg);
-      }
-    }
-
-    // Cleave Boss if in blade range
+    // 2. Check Boss Clash & Sword Damage!
+    let hitEnemyOrCrystal = false;
     if (this.boss.active && !this.boss.defeated) {
       const maskX = this.boss.x + this.boss.maskOffsetX;
       const maskY = this.boss.y + this.boss.maskOffsetY;
-      if (
-        Math.hypot(maskX - sx, maskY - sy) < 125 ||
-        Math.hypot(this.boss.x - sx, this.boss.y - 95 - sy) < 130
-      ) {
-        this.hitstopTimer = Math.max(this.hitstopTimer, 0.02);
-        this.damageBoss(stepDmg * 1.15, false);
+      if (this.boss.clashWindowTimer > 0 && (Math.hypot(maskX - hitCx, maskY - hitCy) < 165 || Math.hypot(this.boss.x - hitCx, this.boss.y - 95 - hitCy) < 165)) {
+        this.resolveBossBladeClash();
+        hitEnemyOrCrystal = true;
+      } else if (Math.hypot(maskX - hitCx, maskY - hitCy) < reach || Math.hypot(this.boss.x - hitCx, this.boss.y - 95 - hitCy) < reach) {
+        this.hitstopTimer = Math.max(this.hitstopTimer, 0.018);
+        this.damageBoss(baseMelee * 1.15, true, 16);
+        hitEnemyOrCrystal = true;
       }
     }
 
-    // 3rd combo hit fires a piercing Cyber-Blade Cross Wave!
-    if (this.player.meleeComboStep === 2) {
+    // 3. Cleave Mimics, Wraiths (breaks Void Guard!), & Weavers (breaks Aegis!)
+    for (let i = this.mimics.length - 1; i >= 0; i--) {
+      const m = this.mimics[i];
+      const maskY = m.y - 82 - m.neckExtension * 124;
+      if (Math.hypot(m.x - hitCx, m.y - 52 - hitCy) < reach || Math.hypot(m.x - hitCx, maskY - hitCy) < reach) {
+        this.hitstopTimer = Math.max(this.hitstopTimer, 0.016);
+        this.spawnBurst(m.x, m.y - 56, isVex ? '#5cecff' : '#ffd479', 10, 210);
+        this.damageMimic(i, baseMelee, phantomMult > 1, true);
+        hitEnemyOrCrystal = true;
+      }
+    }
+
+    // 4. Smash Crystals
+    for (let ci = this.crystals.length - 1; ci >= 0; ci--) {
+      const c = this.crystals[ci];
+      if (Math.hypot(c.x - hitCx, c.y - 28 - hitCy) < 120) {
+        this.damageCrystal(ci, baseMelee);
+        hitEnemyOrCrystal = true;
+      }
+    }
+
+    // Pogo-Vault bounce when down-slashing over foes/meteors in mid-air!
+    if (!this.player.grounded && Math.sin(this.player.aimAngle) > 0.45) {
+      let overMeteor = false;
+      for (const met of this.meteors) {
+        if (Math.hypot(met.x - hitCx, met.y - hitCy) < met.radius + 78) {
+          overMeteor = true;
+          break;
+        }
+      }
+      if (hitEnemyOrCrystal || overMeteor) {
+        this.player.vy = -610;
+        this.player.dashCooldown = Math.min(this.player.dashCooldown, 0.1);
+        this.sfx.playJump(true);
+        this.addFloatText(this.player.x, this.player.y - 96, 'POGO VAULT!', '#5cecff', 1.0);
+      }
+    }
+
+    // Ranged Energy Projection alongside Sword!
+    if (!isVex) {
+      const isFinisher = this.player.meleeComboStep === 2;
+      const baseShot = 24 + this.upgrades.cosmicHeartLevel * 8;
       this.projectiles.push({
-        x: sx,
-        y: sy,
-        vx: Math.cos(this.player.aimAngle) * 1050,
-        vy: Math.sin(this.player.aimAngle) * 1050,
+        x: this.player.x + Math.cos(this.player.aimAngle) * 28,
+        y: this.player.y - 76 + Math.sin(this.player.aimAngle) * 28,
+        vx: Math.cos(this.player.aimAngle) * (isFinisher ? 1300 : 1180),
+        vy: Math.sin(this.player.aimAngle) * (isFinisher ? 1300 : 1180),
+        fromPlayer: true,
+        isPiercing: isFinisher,
+        damage: Math.round((isFinisher ? baseShot * 1.55 : baseShot) * (phantomMult > 1 ? 1.5 : 1)),
+        radius: isFinisher ? 15 : 9,
+        life: 1.25
+      });
+    } else if (this.player.meleeComboStep === 2) {
+      // Vex 3rd hit shoots a Piercing Crimson X-Wave!
+      this.projectiles.push({
+        x: hitCx,
+        y: hitCy,
+        vx: Math.cos(this.player.aimAngle) * 1080,
+        vy: Math.sin(this.player.aimAngle) * 1080,
         fromPlayer: true,
         isPiercing: true,
-        damage: Math.round(stepDmg * 1.1),
-        radius: 15,
-        life: 0.6
+        damage: Math.round(baseMelee * 1.1),
+        radius: 16,
+        life: 0.65
       });
     }
+  }
+
+  private activateShieldOrParry(): void {
+    if (this.player.shieldBrokenTimer > 0) {
+      this.addFloatText(this.player.x, this.player.y - 98, 'SHIELD RECHARGING', '#ff4f79', 0.95);
+      return;
+    }
+
+    this.player.shieldParryTimer = 0.28;
+    this.player.shieldRegenDelay = 0.5;
+    this.sfx.playShieldBlock(false);
+
+    if (this.shieldPulseCooldown > 0) return;
+    this.shieldPulseCooldown = 1.65;
+    this.player.karySwoopTimer = 0.55;
+
+    // Immediate Counter Pulse around Shield activation: reflects nearby orbs & breaks stunned armor!
+    let parried = 0;
+    for (const pr of this.projectiles) {
+      if (!pr.fromPlayer && Math.hypot(pr.x - this.player.x, pr.y - (this.player.y - 56)) <= 235) {
+        pr.fromPlayer = true;
+        pr.parried = true;
+        pr.vx = -pr.vx * 3.0;
+        pr.vy = -pr.vy * 3.0;
+        pr.damage = 78;
+        pr.life = 1.8;
+        parried++;
+      }
+    }
+    if (parried > 0) {
+      this.sfx.playShieldBlock(true);
+      this.hitstopTimer = 0.032;
+      this.registerComboHit(parried * 2);
+      this.player.shieldEnergy = Math.min(this.player.maxShieldEnergy, this.player.shieldEnergy + 28);
+      this.supernovaCharge = Math.min(100, this.supernovaCharge + 20);
+      this.addFloatText(this.player.x, this.player.y - 115, `PERFECT PARRY x${parried}!`, '#4af2a1', 1.3);
+    }
+
+    for (let i = this.mimics.length - 1; i >= 0; i--) {
+      const m = this.mimics[i];
+      if (Math.hypot(m.x - this.player.x, m.y - this.player.y) <= 220) {
+        m.state = 'STUNNED';
+        m.stateTimer = 2.4;
+        m.guardTimer = 0;
+        const burst = m.stasisDamage > 0 ? m.stasisDamage : 0;
+        m.stasisDamage = 0;
+        m.spearAngles = [];
+        this.damageMimic(i, 32 + burst, true, true);
+      }
+    }
+
+    if (this.boss.active && !this.boss.defeated) {
+      const maskWorldX = this.boss.x + this.boss.maskOffsetX;
+      const maskWorldY = this.boss.y + this.boss.maskOffsetY;
+      if (this.boss.clashWindowTimer > 0 && Math.hypot(maskWorldX - this.player.x, maskWorldY - (this.player.y - 54)) <= 240) {
+        this.resolveBossBladeClash();
+        return;
+      }
+      if (Math.hypot(maskWorldX - this.player.x, maskWorldY - (this.player.y - 54)) <= 290 || Math.hypot(this.boss.x - this.player.x, this.boss.y - this.player.y) <= 280) {
+        if (this.boss.voidArmor) {
+          this.boss.voidArmor = false;
+          this.boss.poise = Math.min(this.boss.maxPoise, this.boss.poise + 45);
+          this.boss.supernovaReady = true;
+          this.supernovaCharge = 100;
+          this.sfx.playMaskShatter();
+          this.spawnBurst(maskWorldX, maskWorldY, '#ffe484', 28, 320);
+          this.pushComms('SHIELD PULSE // VOID ARMOR CRACKED! PRESS [F] OVERDRIVE!');
+        }
+      }
+    }
+  }
+
+  private resolveBossBladeClash(): void {
+    this.boss.clashWindowTimer = 0;
+    this.boss.pattern = 'idle';
+    this.boss.voidArmor = false;
+    this.boss.poise = this.boss.maxPoise;
+    this.boss.staggerTimer = 4.6;
+    this.boss.supernovaReady = true;
+    this.supernovaCharge = 100;
+    this.hitstopTimer = 0.065;
+    this.triggerShake(14, 0.4);
+    this.sfx.playBladeClash();
+    const cx = (this.player.x + this.boss.x) * 0.5;
+    const cy = this.player.y - 72;
+    this.spawnBurst(cx, cy, '#ffd479', 36, 420);
+    this.slashFX.push({
+      x: cx,
+      y: cy,
+      angle: 0,
+      radius: 220,
+      life: 0.35,
+      maxLife: 0.35,
+      color: '#ffd479'
+    });
+    this.registerComboHit(5);
+    this.addFloatText(cx, cy - 45, 'ANIME BLADE CLASH!!', '#ffd479', 1.45);
+    this.pushComms('BLADE CLASH WON // BOSS STAGGERED 4.6s — UNLEASH EVERYTHING!');
+    this.damageBoss(85, true, 100);
   }
 
   private castTimeFreeze(): void {
@@ -920,72 +1109,8 @@ export class ArenaGame2D {
     this.domeCooldown = 5.0;
     this.player.karySwoopTimer = 0.6;
     this.sfx.playTimeFreeze();
-    this.spawnBurst(this.player.karyX, this.player.karyY, '#ffe484', 18, 220);
+    this.spawnBurst(this.player.karyX, this.player.karyY, '#ffe484', 16, 220);
     this.pushComms('CHRONO-STASIS // HIT FROZEN FOES TO STACK SPEARS');
-  }
-
-  private castRadiantChirp(): void {
-    if (this.chirpCooldown > 0) return;
-    this.chirpCooldown = 4.8;
-    this.player.karySwoopTimer = 0.75;
-    this.sfx.playRadiantChirp();
-    this.triggerShake(7, 0.2);
-    this.spawnBurst(this.player.karyX, this.player.karyY, '#fff3a8', 24, 300);
-
-    let parriedCount = 0;
-    for (const pr of this.projectiles) {
-      if (!pr.fromPlayer && Math.hypot(pr.x - this.player.x, pr.y - (this.player.y - 56)) <= 275) {
-        pr.fromPlayer = true;
-        pr.parried = true;
-        pr.vx = -pr.vx * 2.8;
-        pr.vy = -pr.vy * 2.8;
-        pr.damage = 72;
-        pr.life = 1.8;
-        parriedCount++;
-      }
-    }
-    if (parriedCount > 0) {
-      this.hitstopTimer = 0.03;
-      this.registerComboHit(parriedCount * 2);
-      this.addFloatText(this.player.x, this.player.y - 110, `PARRY x${parriedCount}!`, '#4af2a1', 1.3);
-      this.sfx.playMaskShatter();
-    }
-
-    for (let i = this.mimics.length - 1; i >= 0; i--) {
-      const m = this.mimics[i];
-      if (Math.hypot(m.x - this.player.x, m.y - this.player.y) <= 290) {
-        m.state = 'STUNNED';
-        m.stateTimer = 2.6;
-        const burst = m.stasisDamage > 0 ? m.stasisDamage : 0;
-        m.stasisDamage = 0;
-        m.spearAngles = [];
-        this.damageMimic(i, 42 + burst, true);
-      }
-    }
-
-    if (this.boss.active && !this.boss.defeated) {
-      const maskWorldX = this.boss.x + this.boss.maskOffsetX;
-      const maskWorldY = this.boss.y + this.boss.maskOffsetY;
-      const distToMask = Math.hypot(maskWorldX - this.player.x, maskWorldY - (this.player.y - 54));
-      const distToBody = Math.hypot(this.boss.x - this.player.x, this.boss.y - this.player.y);
-      if (distToMask <= 325 || distToBody <= 310) {
-        if (this.boss.voidArmor) {
-          this.boss.voidArmor = false;
-          this.boss.staggerTimer = 5.5;
-          this.boss.supernovaReady = true;
-          this.supernovaCharge = 100;
-          this.hitstopTimer = 0.04;
-          this.sfx.playMaskShatter();
-          this.spawnBurst(maskWorldX, maskWorldY, '#ffe484', 32, 340);
-          this.pushComms('MASK ARMOR SHATTERED // PRESS [F] SUPERNOVA!');
-        } else {
-          const burst = this.boss.stasisDamage;
-          this.boss.stasisDamage = 0;
-          this.boss.spearAngles = [];
-          this.damageBoss(45 + burst, true);
-        }
-      }
-    }
   }
 
   private detonateAllChronoSpears(): void {
@@ -996,7 +1121,7 @@ export class ArenaGame2D {
         m.stasisDamage = 0;
         m.spearAngles = [];
         this.addFloatText(m.x, m.y - 160, `STASIS BURST ${Math.round(dmg)}!`, '#ffd479', 1.2);
-        this.damageMimic(i, dmg, true);
+        this.damageMimic(i, dmg, true, true);
       }
     }
     if (this.boss.active && !this.boss.defeated && this.boss.stasisDamage > 0) {
@@ -1010,7 +1135,7 @@ export class ArenaGame2D {
         '#ffd479',
         1.35
       );
-      this.damageBoss(dmg, true);
+      this.damageBoss(dmg, true, 32);
     }
   }
 
@@ -1021,7 +1146,6 @@ export class ArenaGame2D {
     this.hitstopTimer = 0.045;
 
     if (this.player.hero === 'vex') {
-      // Vex: Crimson Eclipse Radial Storm
       this.slashFX.push({
         x: this.player.x,
         y: this.player.y - 54,
@@ -1031,32 +1155,32 @@ export class ArenaGame2D {
         maxLife: 0.34,
         color: '#ff4f79'
       });
-      this.spawnBurst(this.player.x, this.player.y - 54, '#38f2ff', 36, 360);
+      this.spawnBurst(this.player.x, this.player.y - 54, '#38f2ff', 30, 360);
       for (let i = this.mimics.length - 1; i >= 0; i--) {
-        if (Math.hypot(this.mimics[i].x - this.player.x, this.mimics[i].y - this.player.y) < 420) {
-          this.damageMimic(i, 165, true);
+        if (Math.hypot(this.mimics[i].x - this.player.x, this.mimics[i].y - this.player.y) < 430) {
+          this.damageMimic(i, 175, true, true);
         }
       }
       if (this.boss.active && !this.boss.defeated) {
-        this.damageBoss(185, true);
+        this.damageBoss(195, true, 40);
       }
-      this.pushComms('VEX // CRIMSON ECLIPSE SLASH NOVA!');
+      this.pushComms('VEX // CRIMSON ECLIPSE SLASH OVERDRIVE!');
     } else {
       this.supernovaBeamTimer = 0.95;
       if (this.boss.active && !this.boss.defeated) {
         const targetX = this.boss.x + this.boss.maskOffsetX;
         const targetY = this.boss.y + this.boss.maskOffsetY;
         this.supernovaBeamAngle = Math.atan2(targetY - (this.player.y - 72), targetX - this.player.x);
-        this.damageBoss(185, true);
+        this.damageBoss(195, true, 40);
       } else {
         this.supernovaBeamAngle = this.player.aimAngle;
         for (let i = this.mimics.length - 1; i >= 0; i--) {
           if (Math.hypot(this.mimics[i].x - this.player.x, this.mimics[i].y - this.player.y) < 560) {
-            this.damageMimic(i, 145, true);
+            this.damageMimic(i, 155, true, true);
           }
         }
       }
-      this.pushComms('KAEL // SUPERNOVA STRIKE!');
+      this.pushComms('KAEL // SUPERNOVA OVERDRIVE!');
     }
 
     this.sfx.playSupernovaBeam();
@@ -1072,9 +1196,9 @@ export class ArenaGame2D {
         y,
         vx: Math.cos(a) * s,
         vy: Math.sin(a) * s - 40,
-        size: 2.8 + Math.random() * 4.2,
-        life: 0.42 + Math.random() * 0.36,
-        maxLife: 0.8,
+        size: 2.8 + Math.random() * 4.0,
+        life: 0.4 + Math.random() * 0.35,
+        maxLife: 0.78,
         color,
         gravity: 360
       });
@@ -1101,16 +1225,46 @@ export class ArenaGame2D {
     this.spawnBurst(c.x, c.y - 24, '#5cecff', 8, 180);
     if (c.hp <= 0) {
       this.sfx.playMaskShatter();
-      this.spawnBurst(c.x, c.y - 26, '#c8fbff', 22, 260);
+      this.spawnBurst(c.x, c.y - 26, '#c8fbff', 20, 260);
       this.spawnShards(c.x, c.y - 22, c.shards);
       this.addFloatText(c.x, c.y - 45, `+${c.shards} SHARDS`, '#5cecff', 1.05);
       this.crystals.splice(index, 1);
     }
   }
 
-  private damageMimic(index: number, rawDmg: number, bonusShatter: boolean): void {
+  private damageMimic(index: number, rawDmg: number, bonusShatter: boolean, isMelee: boolean): void {
     const m = this.mimics[index];
     if (!m) return;
+
+    // Wraith Odachi frontal guard deflects non-piercing ranged shots unless broken by Sword/Parry!
+    if (m.archetype === 'wraith' && m.guardTimer > 0 && !isMelee && !bonusShatter) {
+      this.sfx.playShieldBlock(false);
+      this.addFloatText(m.x, m.y - 115, 'GUARDED! (USE SWORD)', '#ff8da8', 0.95);
+      return;
+    }
+
+    if (m.archetype === 'wraith' && m.guardTimer > 0 && isMelee) {
+      m.guardTimer = 0;
+      m.state = 'STUNNED';
+      m.stateTimer = 1.6;
+      this.sfx.playBladeClash();
+      this.addFloatText(m.x, m.y - 125, 'GUARD CRUSHED!', '#ffd479', 1.18);
+    }
+
+    // Weaver Aegis Shell absorbs damage first until shattered!
+    if (m.aegisHp > 0 && !bonusShatter) {
+      const aegisDmg = isMelee ? rawDmg * 1.45 : rawDmg;
+      m.aegisHp = Math.max(0, m.aegisHp - aegisDmg);
+      m.hitFlash = 0.12;
+      this.addFloatText(m.x, m.y - 135, `AEGIS -${Math.round(aegisDmg)}`, '#d9a7ff', 0.95);
+      if (m.aegisHp <= 0) {
+        this.sfx.playMaskShatter();
+        this.spawnBurst(m.x, m.y - 80, '#d9a7ff', 18, 250);
+        this.addFloatText(m.x, m.y - 150, 'AEGIS SHATTERED!', '#ffd479', 1.15);
+      }
+      return;
+    }
+
     if (m.frozen && !bonusShatter) {
       m.stasisDamage += rawDmg * 1.45;
       if (m.spearAngles.length < 10) m.spearAngles.push((Math.random() - 0.5) * 2.2);
@@ -1120,7 +1274,7 @@ export class ArenaGame2D {
       return;
     }
 
-    const mult = bonusShatter || m.state === 'STUNNED' ? 2.0 : 1.0;
+    const mult = bonusShatter || m.state === 'STUNNED' ? 1.85 : 1.0;
     const total = Math.round(rawDmg * mult);
     m.hp -= total;
     m.hitFlash = 0.14;
@@ -1133,14 +1287,13 @@ export class ArenaGame2D {
       mult > 1 ? 1.15 : 0.95
     );
 
-    if (m.state === 'STALK') this.triggerMimicFracture(m);
+    if (m.archetype === 'stalker' && m.state === 'STALK') this.triggerMimicFracture(m);
 
     if (m.hp <= 0) {
       this.hitstopTimer = 0.022;
       this.sfx.playMaskShatter();
       const maskY = m.y - 82 - m.neckExtension * 120;
-      this.spawnBurst(m.x, maskY, '#fff3d1', 24, 300);
-      this.spawnBurst(m.x, m.y - 54, '#b66cff', 14, 200);
+      this.spawnBurst(m.x, maskY, '#fff3d1', 22, 300);
       this.spawnShards(m.x, m.y - 50, 4);
       this.supernovaCharge = Math.min(100, this.supernovaCharge + 18);
       this.mimics.splice(index, 1);
@@ -1156,11 +1309,11 @@ export class ArenaGame2D {
     this.triggerShake(4, 0.12);
     if (!this.shownCrackComms) {
       this.shownCrackComms = true;
-      this.pushComms('BAMBOO-NECK FRACTURE // FREEZE [E] OR PARRY [Q]!');
+      this.pushComms('BAMBOO-NECK FRACTURE // FREEZE [E] OR SHIELD PARRY [Q]!');
     }
   }
 
-  private damageBoss(dmg: number, ignoreArmor = false): void {
+  private damageBoss(dmg: number, ignoreArmor = false, poiseGain = 8): void {
     if (!this.boss.active || this.boss.defeated) return;
     if (this.boss.frozen && !ignoreArmor) {
       this.boss.stasisDamage += dmg * 1.4;
@@ -1170,11 +1323,28 @@ export class ArenaGame2D {
       return;
     }
 
-    const actual = Math.round(this.boss.voidArmor && !ignoreArmor ? dmg * 0.25 : dmg);
+    const staggerMult = this.boss.staggerTimer > 0 ? 1.4 : 1.0;
+    const armorMult = this.boss.voidArmor && !ignoreArmor ? 0.28 : 1.0;
+    const actual = Math.round(dmg * staggerMult * armorMult);
     this.boss.hp = Math.max(0, this.boss.hp - actual);
     this.boss.hitFlash = 0.14;
     this.supernovaCharge = Math.min(100, this.supernovaCharge + 6);
     this.registerComboHit(1);
+
+    // Build Boss Stagger Poise (breaking 100 triggers 4.5s STAGGERED!)
+    if (this.boss.staggerTimer <= 0) {
+      this.boss.poise = Math.min(this.boss.maxPoise, this.boss.poise + poiseGain);
+      if (this.boss.poise >= this.boss.maxPoise) {
+        this.boss.poise = 0;
+        this.boss.voidArmor = false;
+        this.boss.staggerTimer = 4.5;
+        this.boss.pattern = 'idle';
+        this.boss.supernovaReady = true;
+        this.supernovaCharge = 100;
+        this.sfx.playMaskShatter();
+        this.addFloatText(this.boss.x, this.boss.y - 210, 'POISE BROKEN! STAGGERED!', '#ffd479', 1.35);
+      }
+    }
 
     this.addFloatText(
       this.boss.x + this.boss.maskOffsetX + (Math.random() - 0.5) * 30,
@@ -1184,25 +1354,33 @@ export class ArenaGame2D {
       ignoreArmor ? 1.25 : 1.0
     );
 
-    if (this.boss.phase === 1 && this.boss.hp <= this.boss.maxHp * 0.5) {
+    // 3-Phase Progression: 100->65% (P1), 65->30% (P2), <=30% (P3)
+    if (this.boss.phase === 1 && this.boss.hp <= this.boss.maxHp * 0.65) {
       this.boss.phase = 2;
       this.boss.voidArmor = true;
       this.sfx.playBambooCrack();
-      this.triggerShake(11, 0.38);
-      this.pushComms('PHASE 2 // FREEZE BOULDER [E] & BREAK VOID ARMOR [Q]!');
+      this.triggerShake(11, 0.35);
+      this.pushComms('BOSS PHASE 2 // DEMON HORNS & FLOOR ERUPTIONS UNLOCKED!');
+    } else if (this.boss.phase === 2 && this.boss.hp <= this.boss.maxHp * 0.3) {
+      this.boss.phase = 3;
+      this.boss.voidArmor = true;
+      this.sfx.playBambooCrack();
+      this.triggerShake(14, 0.45);
+      this.pushComms('BOSS PHASE 3 // ABYSSAL CROWN — PREPARE FOR BLADE CLASHES!');
     }
 
     if (this.boss.hp <= 0 && !this.boss.defeated) {
       this.boss.defeated = true;
+      this.boss.clashWindowTimer = 0;
       this.hitstopTimer = 0.05;
       this.sfx.playMaskShatter();
       this.triggerShake(15, 0.65);
       const maskX = this.boss.x + this.boss.maskOffsetX;
       const maskY = this.boss.y + this.boss.maskOffsetY;
-      this.spawnBurst(maskX, maskY, '#fff8db', 44, 380);
-      this.spawnBurst(this.boss.x, this.boss.y - 95, '#62f2ff', 28, 280);
+      this.spawnBurst(maskX, maskY, '#fff8db', 40, 380);
       this.spawnShards(this.boss.x, this.boss.y - 80, 14);
       this.shockwaves = [];
+      this.eruptions = [];
       this.projectiles = [];
       this.bossDefeatHoldTimer = 1.0;
       this.pushComms('STALKER SHATTERED // SKY BREACH TEARING OPEN!');
@@ -1213,8 +1391,41 @@ export class ArenaGame2D {
     if (this.player.invulnTimer > 0 || this.player.dashTimer > 0) return;
     if (this.boss.defeated && !this.endlessWaveActive) return;
 
+    // Active Aether Shield Interception [Hold Q] -> Perfect Parry or Guard Block!
+    if (this.player.shieldActive) {
+      if (this.player.shieldParryTimer > 0) {
+        this.sfx.playShieldBlock(true);
+        this.hitstopTimer = 0.035;
+        this.player.shieldEnergy = Math.min(this.player.maxShieldEnergy, this.player.shieldEnergy + 30);
+        this.supernovaCharge = Math.min(100, this.supernovaCharge + 25);
+        this.registerComboHit(3);
+        this.addFloatText(this.player.x, this.player.y - 110, 'PERFECT RIPOSTE!', '#4af2a1', 1.3);
+        if (this.boss.active && !this.boss.defeated) {
+          this.boss.poise = Math.min(this.boss.maxPoise, this.boss.poise + 35);
+          if (this.boss.clashWindowTimer > 0) this.resolveBossBladeClash();
+        }
+        return;
+      }
+
+      if (this.player.shieldEnergy >= 12) {
+        this.player.shieldEnergy = Math.max(0, this.player.shieldEnergy - Math.max(16, dmg * 1.4));
+        this.player.shieldRegenDelay = 1.1;
+        this.player.invulnTimer = 0.28;
+        this.sfx.playShieldBlock(false);
+        this.spawnBurst(this.player.x, this.player.y - 54, '#5cecff', 10, 190);
+        this.addFloatText(this.player.x, this.player.y - 102, 'BLOCKED!', '#5cecff', 1.0);
+        if (this.player.shieldEnergy <= 0) {
+          this.player.shieldBrokenTimer = 1.6;
+          this.player.shieldActive = false;
+          this.addFloatText(this.player.x, this.player.y - 118, 'GUARD BROKEN!', '#ff3e66', 1.15);
+        }
+        return;
+      }
+    }
+
     this.player.hp = Math.max(0, this.player.hp - dmg);
     this.player.invulnTimer = 0.72;
+    this.player.plungeActive = false;
     this.comboCount = 0;
     this.sfx.playPlayerHit();
     this.triggerShake(8, 0.25);
@@ -1280,10 +1491,10 @@ export class ArenaGame2D {
       if (this.comboTimer <= 0) this.comboCount = 0;
     }
 
-    this.diegeticRift.update(dt);
+    if (this.player.x > 2800) this.diegeticRift.warmClimax();
+    this.diegeticRift.update(dt, this.camX, this.viewW);
 
-    // Emit celebratory crimson/cyan sparks spilling out from active Climax Rift onto the cliff!
-    if (this.climaxTriggered && this.particles.length < 160 && Math.random() < 0.45) {
+    if (this.climaxTriggered && this.particles.length < 150 && Math.random() < 0.4) {
       const cd = this.world.level.diegeticRifts.climax;
       this.particles.push({
         x: cd.x + Math.random() * cd.w,
@@ -1298,8 +1509,7 @@ export class ArenaGame2D {
       });
     }
 
-    // Periodic Black Hole Gravity Surge in Zone 2 & Boss Phase 2
-    if ((this.player.x > 1880 && this.player.x < 3320) || (this.boss.active && !this.boss.defeated && this.boss.phase === 2)) {
+    if ((this.player.x > 1880 && this.player.x < 3320) || (this.boss.active && !this.boss.defeated && this.boss.phase >= 2)) {
       if (this.gravitySurgeTimer > 0) {
         this.gravitySurgeTimer -= dt;
       } else {
@@ -1312,21 +1522,41 @@ export class ArenaGame2D {
       }
     }
 
-    const enemyDt = this.bulletTimeTimer > 0 ? dt * 0.28 : dt;
+    const enemyDt = this.bulletTimeTimer > 0 ? dt * 0.26 : dt;
 
     this.domeCooldown = Math.max(0, this.domeCooldown - dt);
-    this.chirpCooldown = Math.max(0, this.chirpCooldown - dt);
+    this.shieldPulseCooldown = Math.max(0, this.shieldPulseCooldown - dt);
     this.player.dashCooldown = Math.max(0, this.player.dashCooldown - dt);
     this.player.tagCooldown = Math.max(0, this.player.tagCooldown - dt);
     this.player.invulnTimer = Math.max(0, this.player.invulnTimer - dt);
     this.player.fireCooldown = Math.max(0, this.player.fireCooldown - dt);
     this.player.slashArcTimer = Math.max(0, this.player.slashArcTimer - dt);
+    this.player.phantomEdgeTimer = Math.max(0, this.player.phantomEdgeTimer - dt);
     this.player.karySwoopTimer = Math.max(0, this.player.karySwoopTimer - dt);
     this.player.coyoteTimer = Math.max(0, this.player.coyoteTimer - dt);
     this.player.jumpBufferTimer = Math.max(0, this.player.jumpBufferTimer - dt);
+    this.player.shieldParryTimer = Math.max(0, this.player.shieldParryTimer - dt);
+    this.player.shieldRegenDelay = Math.max(0, this.player.shieldRegenDelay - dt);
+    this.player.shieldBrokenTimer = Math.max(0, this.player.shieldBrokenTimer - dt);
+
     if (this.player.meleeComboTimer > 0) {
       this.player.meleeComboTimer -= dt;
       if (this.player.meleeComboTimer <= 0) this.player.meleeComboStep = 0;
+    }
+
+    // Active Aether Shield sustain & energy regen
+    if (this.shieldHeld && this.player.shieldBrokenTimer <= 0 && this.player.shieldEnergy > 3) {
+      this.player.shieldActive = true;
+      this.player.shieldEnergy = Math.max(0, this.player.shieldEnergy - 22 * dt);
+      if (this.player.shieldEnergy <= 0) {
+        this.player.shieldBrokenTimer = 1.4;
+        this.player.shieldActive = false;
+      }
+    } else {
+      this.player.shieldActive = false;
+      if (this.player.shieldRegenDelay <= 0 && this.player.shieldBrokenTimer <= 0) {
+        this.player.shieldEnergy = Math.min(this.player.maxShieldEnergy, this.player.shieldEnergy + 28 * dt);
+      }
     }
 
     if (this.domeActive) {
@@ -1337,7 +1567,6 @@ export class ArenaGame2D {
       }
     }
 
-    // Update Moving Platforms before resolving player landing
     for (const mp of this.movingPlatforms) {
       mp.prevX = mp.x;
       mp.prevY = mp.y;
@@ -1345,18 +1574,16 @@ export class ArenaGame2D {
       mp.y = mp.baseY + Math.cos(this.elapsed * mp.speed + mp.phase) * mp.ampY;
     }
 
-    // Save previous player coords for smooth render interpolation
     this.player.prevX = this.player.x;
     this.player.prevY = this.player.y;
 
-    // Godot-style Acceleration + Friction + 2.3x Snappy Turn-Around
     const moveAxis =
       (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) -
       (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0) +
       this.mobileMoveX;
     const clampedMove = Math.max(-1, Math.min(1, moveAxis));
-    const maxSpeed =
-      (this.player.hero === 'vex' ? 475 : 445) + this.upgrades.gravityBootsLevel * 40;
+    const speedMult = this.player.shieldActive ? 0.65 : 1.0;
+    const maxSpeed = ((this.player.hero === 'vex' ? 475 : 445) + this.upgrades.gravityBootsLevel * 40) * speedMult;
 
     if (this.player.dashTimer > 0) {
       this.player.dashTimer -= dt;
@@ -1370,16 +1597,15 @@ export class ArenaGame2D {
           hero: this.player.hero
         });
       }
-      // Vex Cyber-Blink Strike slices enemies passed through!
       if (this.player.hero === 'vex') {
         for (let i = this.mimics.length - 1; i >= 0; i--) {
           const m = this.mimics[i];
-          if (Math.abs(m.x - this.player.x) < 42 && Math.abs(m.y - this.player.y) < 90 && m.hitFlash <= 0) {
-            this.damageMimic(i, 36, false);
+          if (Math.abs(m.x - this.player.x) < 44 && Math.abs(m.y - this.player.y) < 92 && m.hitFlash <= 0) {
+            this.damageMimic(i, 38, false, true);
           }
         }
       }
-    } else {
+    } else if (!this.player.plungeActive) {
       const targetVx = clampedMove * maxSpeed + (this.gravitySurgeTimer > 0 ? -42 : 0);
       const turning = clampedMove !== 0 && Math.sign(clampedMove) !== Math.sign(this.player.vx) && Math.abs(this.player.vx) > 25;
       const accel = this.player.grounded
@@ -1389,6 +1615,8 @@ export class ArenaGame2D {
       const maxStep = accel * dt;
       this.player.vx += Math.abs(delta) <= maxStep ? delta : Math.sign(delta) * maxStep;
       if (clampedMove !== 0) this.player.facing = clampedMove > 0 ? 1 : -1;
+    } else {
+      this.player.vx *= 0.85;
     }
 
     for (let i = this.player.afterimages.length - 1; i >= 0; i--) {
@@ -1403,8 +1631,7 @@ export class ArenaGame2D {
       this.player.facing = mouseWorldX >= this.player.x ? 1 : -1;
     }
 
-    // Jump & Double Jump with Coyote Time & Buffer
-    if (this.player.jumpBufferTimer > 0) {
+    if (this.player.jumpBufferTimer > 0 && !this.player.plungeActive) {
       if (this.player.grounded || this.player.coyoteTimer > 0) {
         this.player.vy = -730;
         this.player.grounded = false;
@@ -1421,10 +1648,11 @@ export class ArenaGame2D {
       }
     }
 
-    // Apex Hang-Time: lighter gravity right near jump apex for smooth platforming control
-    const baseGrav = this.gravitySurgeTimer > 0 ? 1380 : 1940;
-    const grav = !this.player.grounded && Math.abs(this.player.vy) < 95 ? baseGrav * 0.58 : baseGrav;
-    this.player.vy += grav * dt;
+    if (!this.player.plungeActive) {
+      const baseGrav = this.gravitySurgeTimer > 0 ? 1380 : 1940;
+      const grav = !this.player.grounded && Math.abs(this.player.vy) < 95 ? baseGrav * 0.58 : baseGrav;
+      this.player.vy += grav * dt;
+    }
 
     this.player.x = Math.max(35, Math.min(this.world.worldWidth - 45, this.player.x + this.player.vx * dt));
     this.player.y += this.player.vy * dt;
@@ -1433,7 +1661,6 @@ export class ArenaGame2D {
       this.player.walkPhase += dt * (Math.abs(this.player.vx) * 0.036);
     }
 
-    // Platform Collision + 14px Ledge Corner-Snap + Moving Platform Velocity Carry
     let landed = false;
     const prevY = this.player.prevY;
     if (this.player.vy >= 0) {
@@ -1484,6 +1711,10 @@ export class ArenaGame2D {
     }
 
     if (landed) {
+      if (this.player.plungeActive) {
+        this.player.plungeActive = false;
+        this.executePlungeImpact();
+      }
       this.player.grounded = true;
       this.player.coyoteTimer = 0.13;
       this.player.jumpsLeft = this.player.maxJumps;
@@ -1491,9 +1722,9 @@ export class ArenaGame2D {
       this.player.grounded = false;
     }
 
-    // Void Updraft Geysers
     for (const g of this.world.level.voidGeysers) {
       if (Math.abs(this.player.x - g.x) < 30 && Math.abs(this.player.y - g.y) < 30 && this.player.vy >= -200) {
+        this.player.plungeActive = false;
         this.player.vy = g.boostVy;
         this.player.grounded = false;
         this.player.jumpsLeft = this.player.maxJumps - 1;
@@ -1502,7 +1733,6 @@ export class ArenaGame2D {
       }
     }
 
-    // Earth Anchor Checkpoints
     for (const cp of this.checkpoints) {
       if (!cp.activated && Math.hypot(this.player.x - cp.x, this.player.y - cp.y) < 62) {
         cp.activated = true;
@@ -1516,8 +1746,8 @@ export class ArenaGame2D {
       }
     }
 
-    // Pit Recovery via Checkpoint
-    if (this.player.y > this.world.logicalHeight + 65) {
+    if (this.player.y > this.world.logicalHeight + 90) {
+      this.player.plungeActive = false;
       this.player.x = this.respawnX;
       this.player.y = this.respawnY - 24;
       this.player.vx = 0;
@@ -1547,18 +1777,18 @@ export class ArenaGame2D {
     this.player.karyTrail.unshift({ x: this.player.karyX, y: this.player.karyY });
     if (this.player.karyTrail.length > 8) this.player.karyTrail.pop();
 
-    // Smooth Lookahead Camera
+    // Responsive Camera framing ground + Boss/Rift inside any viewport ratio!
     const targetCamX = Math.max(
       0,
-      Math.min(this.world.worldWidth - this.world.logicalWidth, this.player.x - 420 + this.player.facing * 85)
+      Math.min(this.world.worldWidth - this.viewW, this.player.x - this.viewW * 0.31 + this.player.facing * 75)
     );
-    const targetCamY = Math.max(-48, Math.min(0, (this.player.y - this.world.groundY) * 0.16));
+    const baseCamY = this.world.groundY - this.viewH * 0.81;
+    const targetCamY = Math.max(-420, Math.min(45, baseCamY + (this.player.y - this.world.groundY) * 0.14));
     this.camX += (targetCamX - this.camX) * Math.min(1, dt * 14);
     this.camY += (targetCamY - this.camY) * Math.min(1, dt * 10);
 
     if (this.fireHeld) this.tryPrimaryAttack();
 
-    // Zone 0 Dorm Threshold Transition -> Enter Andromeda Cliffs!
     if (!this.crossedDormThreshold && this.player.x >= this.world.level.diegeticRifts.dorm.portalTriggerX) {
       this.crossedDormThreshold = true;
       this.respawnX = 545;
@@ -1566,13 +1796,13 @@ export class ArenaGame2D {
       this.sfx.playRadiantChirp();
       this.spawnBurst(this.player.x, this.player.y - 54, '#ffd479', 26, 260);
       this.addFloatText(this.player.x, this.player.y - 125, 'ENTERED ANDROMEDA // ASTRAEA-9!', '#ffd479', 1.3);
-      this.pushComms('KARY // KEEP MOVING RIGHT! WATCH OUT FOR VOID MIMICS!');
+      this.pushComms('KARY // BATTLE STALKERS, WRAITHS & WEAVERS TO REACH SPIRE!');
       this.callbacks.onDormThresholdCrossed?.();
     }
 
     if (!this.shownChasmComms && this.player.x > 1860) {
       this.shownChasmComms = true;
-      this.pushComms('METEOR CHASM // FREEZE METEORS [E] TO VAULT OR [TAB] VEX!');
+      this.pushComms('METEOR CHASM // FREEZE METEORS [E] OR POGO-SLASH DOWN!');
     }
 
     if (!this.boss.active && !this.boss.defeated && this.player.x >= this.world.level.bossTriggerX) {
@@ -1582,10 +1812,9 @@ export class ArenaGame2D {
         this.bossIntroShown = true;
         this.callbacks.onBossZoneEntered();
       }
-      this.pushComms('THE HOLLOW STALKER // [Q] PARRY ORBS • [E] STASIS');
+      this.pushComms('THE HOLLOW STALKER // [Q] SHIELD • SWORD CLASH • BUILD POISE!');
     }
 
-    // Climax Rift Portal Walk-In Trigger
     if (this.climaxTriggered && !this.portalWarpTriggered && this.player.x >= this.world.level.diegeticRifts.climax.portalTriggerX) {
       this.enterNextWorldPortal();
     }
@@ -1600,6 +1829,7 @@ export class ArenaGame2D {
     this.updateMeteors(enemyDt);
     this.updateMimics(enemyDt);
     this.updateBoss(enemyDt);
+    this.updateEruptions(enemyDt);
     this.updateProjectilesAndShards(dt, enemyDt);
 
     for (const c of this.crystals) {
@@ -1618,7 +1848,6 @@ export class ArenaGame2D {
       if (ft.life <= 0) this.floatTexts.splice(i, 1);
     }
 
-    // Boss Defeat -> Tear Open LIVE In-World Climax Video Breach (player stays 100% playable!)
     if (this.boss.defeated && !this.climaxTriggered) {
       this.bossDefeatHoldTimer -= dt;
       if (this.bossDefeatHoldTimer <= 0) {
@@ -1630,13 +1859,41 @@ export class ArenaGame2D {
       }
     }
 
-    // Endless Wave Spawner
     if (this.endlessWaveActive && this.mimics.length === 0) {
       this.waveCooldown -= dt;
       if (this.waveCooldown <= 0) {
         this.waveCooldown = 2.0;
         this.spawnEndlessWave();
       }
+    }
+  }
+
+  private executePlungeImpact(): void {
+    this.sfx.playShockwaveSlam();
+    this.triggerShake(10, 0.25);
+    this.spawnBurst(this.player.x, this.player.y - 8, '#ffd479', 22, 310);
+    this.slashFX.push({
+      x: this.player.x,
+      y: this.player.y - 12,
+      angle: 0,
+      radius: 175,
+      life: 0.25,
+      maxLife: 0.25,
+      color: '#ffd479'
+    });
+    const plungeDmg = 62 + this.upgrades.cosmicHeartLevel * 12;
+    for (let i = this.mimics.length - 1; i >= 0; i--) {
+      if (Math.hypot(this.mimics[i].x - this.player.x, this.mimics[i].y - this.player.y) < 195) {
+        this.damageMimic(i, plungeDmg, true, true);
+      }
+    }
+    for (let ci = this.crystals.length - 1; ci >= 0; ci--) {
+      if (Math.hypot(this.crystals[ci].x - this.player.x, this.crystals[ci].y - this.player.y) < 185) {
+        this.damageCrystal(ci, plungeDmg);
+      }
+    }
+    if (this.boss.active && !this.boss.defeated && Math.hypot(this.boss.x - this.player.x, this.boss.y - this.player.y) < 220) {
+      this.damageBoss(plungeDmg, true, 20);
     }
   }
 
@@ -1687,6 +1944,8 @@ export class ArenaGame2D {
     for (const m of this.mimics) {
       m.hitFlash = Math.max(0, m.hitFlash - dt);
       m.crackPopTimer = Math.max(0, m.crackPopTimer - dt);
+      m.guardTimer = Math.max(0, m.guardTimer - dt);
+      m.dashSlashTimer = Math.max(0, m.dashSlashTimer - dt);
       m.lungeTelegraph = Math.max(0, m.lungeTelegraph - dt);
       m.lungeStrike = Math.max(0, m.lungeStrike - dt);
 
@@ -1698,6 +1957,72 @@ export class ArenaGame2D {
       const absDx = Math.abs(dx);
       m.facing = dx >= 0 ? 1 : -1;
 
+      if (m.state === 'STUNNED') {
+        m.stateTimer -= dt;
+        if (m.stateTimer <= 0) m.state = 'LUNGE';
+        continue;
+      }
+
+      if (m.archetype === 'wraith') {
+        // Void Blade Duelist AI: sprint, raise blade guard, execute Crimson Iaido Dash-Slash!
+        if (m.dashSlashTimer > 0) {
+          if (m.dashSlashTimer < 0.25) {
+            m.x += m.facing * 520 * dt;
+            if (Math.abs(this.player.x - m.x) < 75 && Math.abs(this.player.y - m.y) < 88) {
+              this.damagePlayer(16);
+            }
+          }
+        } else {
+          if (absDx < 580 && absDx > 95) m.x += m.facing * 150 * dt;
+          m.attackCooldown -= dt;
+          if (m.attackCooldown <= 0 && absDx < 540) {
+            if (absDx > 190 && Math.random() < 0.45) {
+              m.guardTimer = 1.25;
+              m.attackCooldown = 1.4;
+            } else {
+              m.dashSlashTimer = 0.58; // 0.33s telegraph crouch -> 0.25s fast crimson dash-slash
+              m.attackCooldown = 2.0;
+            }
+          }
+        }
+        continue;
+      }
+
+      if (m.archetype === 'weaver') {
+        // Abyssal Aegis Weaver AI: keep distance, cast Floor Eruption Sigils + Void Orbs
+        if (absDx < 220) m.x -= m.facing * 75 * dt;
+        else if (absDx > 480 && absDx < 700) m.x += m.facing * 85 * dt;
+        m.attackCooldown -= dt;
+        if (m.attackCooldown <= 0 && absDx < 680) {
+          if (Math.random() < 0.52) {
+            this.eruptions.push({
+              x: this.player.x,
+              y: this.world.groundY,
+              timer: 0.85,
+              activeTimer: 0.45,
+              width: 66,
+              damage: 16,
+              hitPlayer: false
+            });
+          } else {
+            const ang = Math.atan2(this.player.y - 56 - (m.y - 105), this.player.x - m.x);
+            this.projectiles.push({
+              x: m.x,
+              y: m.y - 105,
+              vx: Math.cos(ang) * 410,
+              vy: Math.sin(ang) * 410,
+              fromPlayer: false,
+              damage: 12,
+              radius: 11,
+              life: 3.0
+            });
+          }
+          m.attackCooldown = 2.25;
+        }
+        continue;
+      }
+
+      // Bamboo-Neck Void Stalker AI
       if (m.state === 'STALK') {
         if (absDx < 520 && absDx > 48) m.x += m.facing * 98 * dt;
         if (absDx <= 290) this.triggerMimicFracture(m);
@@ -1745,44 +2070,77 @@ export class ArenaGame2D {
             this.damagePlayer(15);
           }
         }
-      } else if (m.state === 'STUNNED') {
-        m.stateTimer -= dt;
-        if (m.stateTimer <= 0) m.state = 'LUNGE';
       }
     }
   }
 
   private updateBoss(dt: number): void {
+    // Always advance active Boss shockwaves even during stagger/defeat/slam!
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const sw = this.shockwaves[i];
+      if (!this.isInsideDome(sw.x, sw.y)) sw.x += sw.vx * dt;
+      sw.life -= dt;
+      if (Math.abs(sw.x - this.player.x) < 28 && this.player.y > sw.y - sw.height) {
+        this.damagePlayer(15);
+        this.shockwaves.splice(i, 1);
+        continue;
+      }
+      if (sw.life <= 0) this.shockwaves.splice(i, 1);
+    }
+
     if (!this.boss.active || this.boss.defeated) return;
     this.boss.hitFlash = Math.max(0, this.boss.hitFlash - dt);
     this.boss.staggerTimer = Math.max(0, this.boss.staggerTimer - dt);
+    this.boss.clashWindowTimer = Math.max(0, this.boss.clashWindowTimer - dt);
 
     const maskX = this.boss.x + this.boss.maskOffsetX;
     const maskY = this.boss.y + this.boss.maskOffsetY;
     this.boss.frozen = this.isInsideDome(maskX, maskY) || this.isInsideDome(this.boss.x, this.boss.y - 95);
     if (this.boss.frozen) return;
 
-    this.boss.swayPhase += dt * (this.boss.phase === 2 ? 2.8 : 1.9);
+    this.boss.swayPhase += dt * (this.boss.phase === 3 ? 3.2 : this.boss.phase === 2 ? 2.6 : 1.9);
 
-    if (this.boss.pattern === 'slam') {
+    if (this.boss.staggerTimer > 0) {
+      // Mask drops low during Poise Stagger so melee/combo strikes connect effortlessly!
+      this.boss.maskOffsetX += (-130 - this.boss.maskOffsetX) * Math.min(1, dt * 8);
+      this.boss.maskOffsetY += (-95 - this.boss.maskOffsetY) * Math.min(1, dt * 8);
+      return;
+    }
+
+    if (this.boss.pattern === 'clash') {
       this.boss.patternTimer -= dt;
-      if (this.boss.patternTimer > 0.9) {
-        this.boss.maskOffsetY += (-78 - this.boss.maskOffsetY) * Math.min(1, dt * 12);
+      this.boss.maskOffsetX += (this.player.x + 115 - this.boss.x - this.boss.maskOffsetX) * Math.min(1, dt * 10);
+      this.boss.maskOffsetY += (-82 - this.boss.maskOffsetY) * Math.min(1, dt * 10);
+      if (this.boss.patternTimer <= 0) {
+        if (this.boss.clashWindowTimer > 0) {
+          this.boss.clashWindowTimer = 0;
+          this.damagePlayer(22);
+        }
+        this.boss.pattern = 'idle';
+      }
+    } else if (this.boss.pattern === 'slam') {
+      this.boss.patternTimer -= dt;
+      if (this.boss.patternTimer > 0.7) {
+        this.boss.maskOffsetY += (-85 - this.boss.maskOffsetY) * Math.min(1, dt * 12);
         this.boss.maskOffsetX += (-165 - this.boss.maskOffsetX) * Math.min(1, dt * 12);
       } else if (this.boss.patternTimer <= 0) {
         this.boss.pattern = 'idle';
       }
-      return;
-    }
-
-    if (this.boss.pattern === 'laser') {
+    } else if (this.boss.pattern === 'scythe') {
+      this.boss.patternTimer -= dt;
+      if (this.boss.patternTimer <= 0.35 && this.boss.patternTimer > 0) {
+        if (this.player.x > this.boss.x - 520 && this.player.x < this.boss.x && this.player.y > this.boss.y - 115) {
+          this.damagePlayer(18);
+        }
+      } else if (this.boss.patternTimer <= 0) {
+        this.boss.pattern = 'idle';
+      }
+    } else if (this.boss.pattern === 'laser') {
       this.boss.patternTimer -= dt;
       if (this.boss.patternTimer <= 0.75 && this.boss.patternTimer > 0) {
-        this.boss.laserSweepAngle -= dt * 0.65;
-        const mx = this.boss.x + this.boss.maskOffsetX;
-        const my = this.boss.y + this.boss.maskOffsetY;
-        const dx = this.player.x - mx;
-        const dy = this.player.y - 54 - my;
+        this.boss.laserSweepAngle -= dt * (this.boss.phase === 3 ? 0.85 : 0.65);
+        const dx = this.player.x - maskX;
+        const dy = this.player.y - 54 - maskY;
         const dist = Math.hypot(dx, dy);
         const angleToPlayer = Math.atan2(dy, dx);
         const diff = Math.abs(
@@ -1798,43 +2156,69 @@ export class ArenaGame2D {
         this.boss.pattern = 'idle';
       }
     } else {
-      const baseH = this.boss.phase === 2 ? -365 : -335;
+      const baseH = this.boss.phase >= 2 ? -350 : -320;
       const targetX = -58 + Math.sin(this.boss.swayPhase) * 78;
       const targetY = baseH + Math.cos(this.boss.swayPhase * 1.3) * 32;
       this.boss.maskOffsetX += (targetX - this.boss.maskOffsetX) * Math.min(1, dt * 6);
       this.boss.maskOffsetY += (targetY - this.boss.maskOffsetY) * Math.min(1, dt * 6);
     }
 
-    if (this.boss.staggerTimer > 0) return;
-
     this.boss.attackTimer -= dt;
     if (this.boss.attackTimer <= 0 && this.boss.pattern === 'idle') {
       const roll = Math.random();
-      if (roll < 0.36) {
+      if (this.boss.phase >= 2 && roll < 0.22) {
+        // Execution Blade Clash Window!
+        this.boss.pattern = 'clash';
+        this.boss.patternTimer = 0.82;
+        this.boss.clashWindowTimer = 0.8;
+        this.sfx.playBambooCrack();
+        this.pushComms('⚔ BLADE CLASH INCOMING! PRESS [LMB] SWORD OR [Q] SHIELD!');
+      } else if (roll < 0.42) {
+        // Titan Slam + Shockwave
         this.boss.pattern = 'slam';
-        this.boss.patternTimer = 1.45;
+        this.boss.patternTimer = 1.25;
         this.sfx.playShockwaveSlam();
         this.triggerShake(8, 0.25);
         this.shockwaves.push({
           x: this.boss.x - 50,
           y: this.world.groundY,
-          vx: -460,
+          vx: -480,
           width: 34,
           height: 36,
           life: 2.5
         });
-      } else if (roll < 0.7) {
+      } else if (roll < 0.62) {
+        // Pendulum Horizontal Scythe Sweep (jump or dodge or block!)
+        this.boss.pattern = 'scythe';
+        this.boss.patternTimer = 1.15;
+        this.sfx.playSwordSlash(1);
+      } else if (roll < 0.82) {
+        // 5-Orb Void Fan (slice or Shield Parry!)
         const baseAng = Math.atan2(this.player.y - 56 - maskY, this.player.x - maskX);
-        for (const off of [-0.28, -0.09, 0.09, 0.28]) {
+        const offsets = this.boss.phase >= 2 ? [-0.36, -0.18, 0, 0.18, 0.36] : [-0.24, -0.08, 0.08, 0.24];
+        for (const off of offsets) {
           this.projectiles.push({
             x: maskX,
             y: maskY,
-            vx: Math.cos(baseAng + off) * 440,
-            vy: Math.sin(baseAng + off) * 440,
+            vx: Math.cos(baseAng + off) * 450,
+            vy: Math.sin(baseAng + off) * 450,
             fromPlayer: false,
             damage: 12,
             radius: 12,
             life: 2.8
+          });
+        }
+      } else if (this.boss.phase >= 2 && roll < 0.92) {
+        // Abyssal Floor Eruptions spanning around player
+        for (let k = -1; k <= 1; k++) {
+          this.eruptions.push({
+            x: Math.max(3360, Math.min(4400, this.player.x + k * 145)),
+            y: this.world.groundY,
+            timer: 0.95,
+            activeTimer: 0.5,
+            width: 68,
+            damage: 17,
+            hitPlayer: false
           });
         }
       } else {
@@ -1842,15 +2226,15 @@ export class ArenaGame2D {
         this.boss.patternTimer = 1.5;
         this.boss.laserSweepAngle = Math.PI - 0.12;
       }
-      this.boss.attackTimer = this.boss.phase === 2 ? 1.75 : 2.15;
+      this.boss.attackTimer = this.boss.phase === 3 ? 1.45 : this.boss.phase === 2 ? 1.7 : 2.0;
     }
 
-    if (this.boss.phase === 2) {
+    if (this.boss.phase >= 2) {
       this.boss.boulderTimer -= dt;
       if (this.boss.boulderTimer <= 0) {
-        this.boss.boulderTimer = 2.5;
+        this.boss.boulderTimer = this.boss.phase === 3 ? 1.9 : 2.5;
         this.meteors.push({
-          x: 3620 + Math.random() * 440,
+          x: 3560 + Math.random() * 440,
           y: -60,
           vx: -35,
           vy: 295,
@@ -1861,17 +2245,27 @@ export class ArenaGame2D {
         });
       }
     }
+  }
 
-    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
-      const sw = this.shockwaves[i];
-      if (!this.isInsideDome(sw.x, sw.y)) sw.x += sw.vx * dt;
-      sw.life -= dt;
-      if (Math.abs(sw.x - this.player.x) < 28 && this.player.y > sw.y - sw.height) {
-        this.damagePlayer(15);
-        this.shockwaves.splice(i, 1);
-        continue;
+  private updateEruptions(dt: number): void {
+    for (let i = this.eruptions.length - 1; i >= 0; i--) {
+      const er = this.eruptions[i];
+      if (er.timer > 0) {
+        er.timer -= dt;
+      } else {
+        if (er.activeTimer === 0.45 || er.activeTimer === 0.5) {
+          this.sfx.playShockwaveSlam();
+          this.spawnBurst(er.x, er.y - 20, '#ff3e66', 10, 220);
+        }
+        er.activeTimer -= dt;
+        if (!er.hitPlayer && Math.abs(this.player.x - er.x) < er.width * 0.5 && this.player.y > er.y - 125) {
+          er.hitPlayer = true;
+          this.damagePlayer(er.damage);
+        }
+        if (er.activeTimer <= 0) {
+          this.eruptions.splice(i, 1);
+        }
       }
-      if (sw.life <= 0) this.shockwaves.splice(i, 1);
     }
   }
 
@@ -1890,11 +2284,11 @@ export class ArenaGame2D {
         for (let mi = this.mimics.length - 1; mi >= 0; mi--) {
           const m = this.mimics[mi];
           const maskY = m.y - 82 - m.neckExtension * 124;
-          const hitMask = m.neckExtension > 0.25 && Math.hypot(pr.x - m.x, pr.y - maskY) < 36;
-          const hitBody = Math.hypot(pr.x - m.x, pr.y - (m.y - 48)) < 34;
+          const hitMask = m.neckExtension > 0.25 && Math.hypot(pr.x - m.x, pr.y - maskY) < 38;
+          const hitBody = Math.hypot(pr.x - m.x, pr.y - (m.y - 52)) < 36;
           if (hitMask || hitBody) {
             this.spawnBurst(pr.x, pr.y, pr.parried ? '#4af2a1' : '#ffd55c', 8, 170);
-            this.damageMimic(mi, pr.damage, Boolean(pr.parried));
+            this.damageMimic(mi, pr.damage, Boolean(pr.parried || pr.isPiercing), false);
             if (!pr.isPiercing) {
               this.projectiles.splice(i, 1);
               consumed = true;
@@ -1920,17 +2314,27 @@ export class ArenaGame2D {
         if (this.boss.active && !this.boss.defeated) {
           const maskX = this.boss.x + this.boss.maskOffsetX;
           const maskY = this.boss.y + this.boss.maskOffsetY;
-          const hitMask = Math.hypot(pr.x - maskX, pr.y - maskY) < 54;
-          const hitBody = Math.hypot(pr.x - this.boss.x, pr.y - (this.boss.y - 105)) < 72;
+          const hitMask = Math.hypot(pr.x - maskX, pr.y - maskY) < 56;
+          const hitBody = Math.hypot(pr.x - this.boss.x, pr.y - (this.boss.y - 105)) < 74;
           if (hitMask || hitBody) {
             this.spawnBurst(pr.x, pr.y, hitMask ? '#ffe484' : '#b66cff', 9, 180);
-            this.damageBoss(hitMask ? pr.damage * 1.35 : pr.damage * 0.75, Boolean(pr.parried));
+            this.damageBoss(hitMask ? pr.damage * 1.35 : pr.damage * 0.75, Boolean(pr.parried), 6);
             this.projectiles.splice(i, 1);
             continue;
           }
         }
       } else {
-        if (Math.hypot(pr.x - this.player.x, pr.y - (this.player.y - 56)) < 26) {
+        if (Math.hypot(pr.x - this.player.x, pr.y - (this.player.y - 56)) < (this.player.shieldActive ? 46 : 26)) {
+          if (this.player.shieldActive && this.player.shieldParryTimer > 0) {
+            pr.fromPlayer = true;
+            pr.parried = true;
+            pr.vx = -pr.vx * 3.0;
+            pr.vy = -pr.vy * 3.0;
+            pr.damage = 78;
+            pr.life = 1.8;
+            this.damagePlayer(0);
+            continue;
+          }
           this.damagePlayer(pr.damage);
           this.projectiles.splice(i, 1);
           continue;
@@ -1977,9 +2381,6 @@ export class ArenaGame2D {
 
   private render(dt: number, interpAlpha: number): void {
     const ctx = this.ctx;
-    const lw = this.world.logicalWidth;
-    const lh = this.world.logicalHeight;
-
     const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
     const vw = Math.max(320, window.innerWidth || 1280);
     const vh = Math.max(240, window.innerHeight || 720);
@@ -1990,20 +2391,15 @@ export class ArenaGame2D {
       this.canvas.height = ch;
     }
 
+    this.syncViewportMetrics();
+
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#060412';
     ctx.fillRect(0, 0, cw, ch);
 
-    const scale = Math.max(cw / lw, ch / lh);
-    const offsetX = (cw - lw * scale) / 2;
-    const offsetY = (ch - lh * scale) / 2;
-    this.renderDpr = dpr;
-    this.renderScale = scale;
-    this.renderOffsetX = offsetX;
-    this.renderOffsetY = offsetY;
-    ctx.translate(offsetX, offsetY - this.camY * scale);
-    ctx.scale(scale, scale);
+    ctx.translate(this.renderOffsetX, this.renderOffsetY - this.camY * this.renderScale);
+    ctx.scale(this.renderScale, this.renderScale);
 
     if (this.shakeTimer > 0) {
       ctx.translate(
@@ -2012,14 +2408,13 @@ export class ArenaGame2D {
       );
     }
 
-    // 1. Background Cosmos & Astraea-9 Sky
-    this.world.drawBackground(ctx, this.camX, this.elapsed, this.boss.defeated, this.gravitySurgeTimer > 0);
+    // Background fills dynamic viewW x (viewH + extra camY slack) cleanly!
+    const drawH = Math.max(this.viewH, this.viewH - this.camY + 60);
+    this.world.drawBackground(ctx, this.camX, this.elapsed, this.boss.defeated, this.gravitySurgeTimer > 0, this.viewW, drawH);
 
-    // 2. Seamless In-World Diegetic Video Rifts composited INSIDE the environment BEFORE foreground fighters!
-    this.diegeticRift.drawDormRift(ctx, this.camX, this.world.groundY, this.elapsed);
-    this.diegeticRift.drawClimaxRift(ctx, this.camX, this.world.groundY, this.elapsed);
+    this.diegeticRift.drawDormRift(ctx, this.camX, this.world.groundY, this.elapsed, this.viewW);
+    this.diegeticRift.drawClimaxRift(ctx, this.camX, this.world.groundY, this.elapsed, this.viewW);
 
-    // 3. Foreground Cliffs, Moving Platforms, Geysers, Checkpoints & Destructible Crystals
     this.world.drawForeground(
       ctx,
       this.camX,
@@ -2028,10 +2423,33 @@ export class ArenaGame2D {
       this.boss.defeated,
       this.movingPlatforms,
       this.checkpoints,
-      this.crystals
+      this.crystals,
+      this.viewW,
+      drawH
     );
 
     if (this.domeActive) this.drawTimeFreezeDome2D(ctx);
+
+    // Abyssal Floor Eruptions (Weaver & Boss Phase 2/3)
+    for (const er of this.eruptions) {
+      const sx = er.x - this.camX;
+      if (er.timer > 0) {
+        ctx.fillStyle = 'rgba(255, 42, 85, 0.35)';
+        ctx.fillRect(sx - er.width * 0.5, er.y - 8, er.width, 8);
+        ctx.strokeStyle = '#ff4f79';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(sx - er.width * 0.5, er.y - 12, er.width, 12);
+      } else {
+        RenderCache2D.drawGlow(ctx, 'crimson', sx, er.y - 70, er.width * 1.1, 0.85);
+        ctx.fillStyle = '#ff3b66';
+        ctx.beginPath();
+        ctx.moveTo(sx - er.width * 0.45, er.y);
+        ctx.lineTo(sx, er.y - 140);
+        ctx.lineTo(sx + er.width * 0.45, er.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
 
     for (const m of this.meteors) this.drawMeteor2D(ctx, m);
     for (const m of this.mimics) drawVoidMimic2D(ctx, m, this.camX, this.elapsed);
@@ -2048,7 +2466,6 @@ export class ArenaGame2D {
       ctx.fill();
     }
 
-    // Render Player with LittleJS smooth frame interpolation
     const savedX = this.player.x;
     const savedY = this.player.y;
     this.player.x = this.player.prevX + (savedX - this.player.prevX) * interpAlpha;
@@ -2062,7 +2479,6 @@ export class ArenaGame2D {
     this.player.x = savedX;
     this.player.y = savedY;
 
-    // Wide Vex Blade & Tag-Shockwave Slash Arcs
     for (const sf of this.slashFX) {
       const a = Math.max(0, sf.life / sf.maxLife);
       ctx.save();
@@ -2070,9 +2486,9 @@ export class ArenaGame2D {
       ctx.rotate(sf.angle);
       ctx.globalAlpha = a;
       ctx.strokeStyle = sf.color;
-      ctx.lineWidth = sf.radius > 200 ? 12 : 7;
+      ctx.lineWidth = sf.radius > 160 ? 11 : 7;
       ctx.beginPath();
-      if (sf.radius > 130) {
+      if (sf.radius > 135) {
         ctx.arc(0, 0, sf.radius * (1.15 - a * 0.3), 0, Math.PI * 2);
       } else {
         ctx.arc(0, 0, sf.radius, -1.05, 1.05);
@@ -2083,7 +2499,6 @@ export class ArenaGame2D {
 
     if (this.supernovaBeamTimer > 0) this.drawSupernovaBeam2D(ctx);
 
-    // Projectiles rendered via RenderCache2D glow stamps (zero software shadowBlur)
     for (const pr of this.projectiles) {
       const sx = pr.x - this.camX;
       ctx.save();
@@ -2130,9 +2545,7 @@ export class ArenaGame2D {
     for (const pt of this.particles) {
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
       ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(pt.x - this.camX, pt.y, pt.size, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(pt.x - this.camX - pt.size * 0.5, pt.y - pt.size * 0.5, pt.size, pt.size);
     }
     ctx.globalAlpha = 1;
 
@@ -2152,11 +2565,12 @@ export class ArenaGame2D {
     if (this.bulletTimeTimer > 0) {
       ctx.strokeStyle = 'rgba(92, 236, 255, 0.72)';
       ctx.lineWidth = 10;
-      ctx.strokeRect(5, 5, lw - 10, lh - 10);
+      ctx.strokeRect(5, this.camY + 5, this.viewW - 10, this.viewH - 10);
     }
 
+    // Aiming reticle drawn cleanly at logical mouse coords
     const mx = this.mouseLogicalX;
-    const my = this.mouseLogicalY;
+    const my = this.mouseLogicalY + this.camY;
     ctx.strokeStyle = this.player.hero === 'vex' ? 'rgba(92, 236, 255, 0.9)' : 'rgba(255, 214, 102, 0.85)';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -2288,7 +2702,23 @@ export class ArenaGame2D {
       this.elHpBar.style.width = hpPct;
     }
 
-    const st = this.domeActive ? `STASIS ${this.domeTimer.toFixed(1)}s` : '';
+    const shPctNum = Math.round((this.player.shieldEnergy / this.player.maxShieldEnergy) * 100);
+    const shText = this.player.shieldBrokenTimer > 0 ? 'BROKEN' : `${shPctNum}%`;
+    if (this.elShieldText && shText !== this.lastHud.shieldText) {
+      this.lastHud.shieldText = shText;
+      this.elShieldText.textContent = shText;
+    }
+    const shPct = `${shPctNum}%`;
+    if (this.elShieldBar && shPct !== this.lastHud.shieldPct) {
+      this.lastHud.shieldPct = shPct;
+      this.elShieldBar.style.width = shPct;
+    }
+
+    const st = this.player.phantomEdgeTimer > 0
+      ? 'EDGE 2.4x!'
+      : this.domeActive
+        ? `STASIS ${this.domeTimer.toFixed(1)}s`
+        : '';
     if (st !== this.lastHud.stasis) {
       this.lastHud.stasis = st;
       this.elStasis.textContent = st;
@@ -2305,20 +2735,33 @@ export class ArenaGame2D {
         this.lastHud.bossPct = bPct;
         this.elBossBar.style.width = bPct;
       }
-      const bTag = this.boss.voidArmor
-        ? 'VOID ARMOR // USE [Q] PARRY NEAR MASK'
+      const pPct = `${(this.boss.poise / this.boss.maxPoise) * 100}%`;
+      if (this.elBossPoiseBar && pPct !== this.lastHud.bossPoisePct) {
+        this.lastHud.bossPoisePct = pPct;
+        this.elBossPoiseBar.style.width = pPct;
+      }
+      const bTag = this.boss.clashWindowTimer > 0
+        ? '⚔ CLASH NOW! [LMB / Q]'
         : this.boss.staggerTimer > 0
-          ? 'MASK BROKEN // PRESS [F] SUPERNOVA!'
-          : `PHASE ${this.boss.phase}`;
+          ? 'STAGGERED! [F] OVERDRIVE!'
+          : this.boss.voidArmor
+            ? `PHASE ${this.boss.phase} // VOID ARMOR [Q / SWORD]`
+            : `PHASE ${this.boss.phase} // POISE ${Math.round(this.boss.poise)}%`;
       if (bTag !== this.lastHud.bossTag) {
         this.lastHud.bossTag = bTag;
         this.elBossTag.textContent = bTag;
       }
     }
 
+    if (this.elSlotShield && this.elCdShield) {
+      const shCd = this.player.shieldBrokenTimer > 0 ? this.player.shieldBrokenTimer : 0;
+      this.lastHud.shieldCd = this.setCooldown(this.elSlotShield, this.elCdShield, shCd, this.lastHud.shieldCd);
+    }
     this.lastHud.dashCd = this.setCooldown(this.elSlotDash, this.elCdDash, this.player.dashCooldown, this.lastHud.dashCd);
     this.lastHud.freezeCd = this.setCooldown(this.elSlotFreeze, this.elCdFreeze, this.domeCooldown, this.lastHud.freezeCd);
-    this.lastHud.chirpCd = this.setCooldown(this.elSlotChirp, this.elCdChirp, this.chirpCooldown, this.lastHud.chirpCd);
+    if (this.elSlotChirp && this.elCdChirp) {
+      this.setCooldown(this.elSlotChirp, this.elCdChirp, this.shieldPulseCooldown, '');
+    }
 
     const novaReady = this.supernovaCharge >= 100 || this.boss.supernovaReady;
     const novaText = novaReady ? 'READY' : `${Math.floor(this.supernovaCharge)}%`;

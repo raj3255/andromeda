@@ -62,13 +62,13 @@
     { "x": 4520, "y": 585, "h": 245, "tilt": 0.06 }
   ],
   "enemySpawns": [
-    { "x": 910, "y": 585, "elite": false },
-    { "x": 1255, "y": 400, "elite": false },
-    { "x": 1465, "y": 585, "elite": false },
-    { "x": 1740, "y": 585, "elite": true },
-    { "x": 2240, "y": 525, "elite": false },
-    { "x": 2635, "y": 465, "elite": true },
-    { "x": 3080, "y": 520, "elite": true }
+    { "x": 910, "y": 585, "elite": false, "archetype": "stalker" },
+    { "x": 1255, "y": 400, "elite": false, "archetype": "weaver" },
+    { "x": 1465, "y": 585, "elite": false, "archetype": "wraith" },
+    { "x": 1740, "y": 585, "elite": true, "archetype": "stalker" },
+    { "x": 2240, "y": 525, "elite": false, "archetype": "weaver" },
+    { "x": 2635, "y": 465, "elite": true, "archetype": "wraith" },
+    { "x": 3080, "y": 520, "elite": true, "archetype": "stalker" }
   ],
   "diegeticRifts": {
     "dorm": {

@@ -47,6 +47,10 @@ function syncStripAudioLabel(): void {
   btnStripAudio.textContent = game.isRiftMuted() ? '🔊 RIFT AUDIO' : '🔇 MUTE RIFT';
 }
 
+function releaseButtonFocus(e: MouseEvent): void {
+  (e.currentTarget as HTMLElement | null)?.blur?.();
+}
+
 const game = new ArenaGame2D(canvas, shell.sfx, {
   onDormThresholdCrossed: () => {
     shell.triggerGoldenFlash();
@@ -57,8 +61,8 @@ const game = new ArenaGame2D(canvas, shell.sfx, {
   onHeroChanged: (hero) => {
     btnHeroKael.classList.toggle('active', hero === 'kael');
     btnHeroVex.classList.toggle('active', hero === 'vex');
-    heroLabelName.textContent = hero === 'vex' ? 'VEX // CYBER' : 'KAEL // HEART';
-    slotFireName.textContent = hero === 'vex' ? 'Blades' : 'Lance';
+    heroLabelName.textContent = hero === 'vex' ? 'VEX // VALKYRIE' : 'KAEL // KNIGHT';
+    slotFireName.textContent = hero === 'vex' ? 'Katanas' : 'Saber';
   },
   onShardChange: (runShards) => {
     updateState((s) => {
@@ -120,11 +124,11 @@ function showDefeatModal(): void {
       <span class="panel-meta">ASTRAEA-9</span>
     </div>
     <div class="dialogue-box" style="min-height:auto;font-size:13px;">
-      Counter Dash [SHIFT] for Bullet-Time, [E] Stasis Spears, [Q] Parry, [TAB] Hero Swap.
+      Hold [Q] Aether Shield (tap for Perfect Parry), [SHIFT] Phantom Dodge, [LMB] Sword, [TAB] Hero Swap.
     </div>
     <div class="btn-row">
-      <button type="button" class="term-btn gold" id="btn-retry-z1">RETRY ZONE 1</button>
-      <button type="button" class="term-btn primary" id="btn-retry-boss">RETRY BOSS ARENA</button>
+      <button type="button" tabindex="-1" class="term-btn gold" id="btn-retry-z1">RETRY ZONE 1</button>
+      <button type="button" tabindex="-1" class="term-btn primary" id="btn-retry-boss">RETRY BOSS ARENA</button>
     </div>
   `;
 
@@ -138,33 +142,39 @@ function showDefeatModal(): void {
   });
 }
 
-btnHeroKael.addEventListener('click', () => {
+btnHeroKael.addEventListener('click', (e) => {
+  releaseButtonFocus(e);
   shell.sfx.unlock();
   game.swapHero('kael');
 });
 
-btnHeroVex.addEventListener('click', () => {
+btnHeroVex.addEventListener('click', (e) => {
+  releaseButtonFocus(e);
   shell.sfx.unlock();
   game.swapHero('vex');
 });
 
-btnStripAudio.addEventListener('click', () => {
+btnStripAudio.addEventListener('click', (e) => {
+  releaseButtonFocus(e);
   shell.sfx.unlock();
   game.toggleRiftAudio();
   syncStripAudioLabel();
 });
 
-btnStripReplay.addEventListener('click', () => {
+btnStripReplay.addEventListener('click', (e) => {
+  releaseButtonFocus(e);
   shell.sfx.unlock();
   game.replayActiveRift();
 });
 
-btnEndlessWaves.addEventListener('click', () => {
+btnEndlessWaves.addEventListener('click', (e) => {
+  releaseButtonFocus(e);
   shell.sfx.unlock();
   game.startEndlessWaves();
 });
 
-btnOpenCinema.addEventListener('click', () => {
+btnOpenCinema.addEventListener('click', (e) => {
+  releaseButtonFocus(e);
   shell.sfx.unlock();
   game.setPaused(true);
   riftOverlay.classList.remove('hidden');
@@ -177,13 +187,15 @@ btnOpenCinema.addEventListener('click', () => {
   riftAudioBtn.textContent = riftVideo.muted ? '🔊 UNMUTE' : '🔇 MUTE';
 });
 
-btnCloseCinema.addEventListener('click', () => {
+btnCloseCinema.addEventListener('click', (e) => {
+  releaseButtonFocus(e);
   riftVideo.pause();
   riftOverlay.classList.add('hidden');
   game.setPaused(false);
 });
 
-riftAudioBtn.addEventListener('click', () => {
+riftAudioBtn.addEventListener('click', (e) => {
+  releaseButtonFocus(e);
   shell.sfx.unlock();
   riftVideo.muted = !riftVideo.muted;
   if (riftVideo.paused) void riftVideo.play().catch(() => {});
@@ -198,7 +210,8 @@ riftVideo.addEventListener('timeupdate', () => {
   else riftTs.textContent = '00:00:10 // KAEL & KARY — READY TO LEAP';
 });
 
-jumpBossBtn.addEventListener('click', () => {
+jumpBossBtn.addEventListener('click', (e) => {
+  releaseButtonFocus(e);
   shell.sfx.unlock();
   overlay.classList.add('hidden');
   riftOverlay.classList.add('hidden');
@@ -206,7 +219,8 @@ jumpBossBtn.addEventListener('click', () => {
   game.start('boss');
 });
 
-jumpRiftBtn.addEventListener('click', () => {
+jumpRiftBtn.addEventListener('click', (e) => {
+  releaseButtonFocus(e);
   shell.sfx.unlock();
   overlay.classList.add('hidden');
   riftOverlay.classList.add('hidden');
@@ -214,7 +228,6 @@ jumpRiftBtn.addEventListener('click', () => {
   game.start('rift');
 });
 
-// Lightweight 250ms telemetry ticker for visible in-world video rift strip
 window.setInterval(() => {
   if (!riftStrip.classList.contains('hidden')) {
     const next = game.getRiftTelemetry();
@@ -224,5 +237,4 @@ window.setInterval(() => {
   }
 }, 250);
 
-// Launch immediately playable inside Zone 0 Dorm Fracture (or requested zone)!
 game.start(initialMode);
