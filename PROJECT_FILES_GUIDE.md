@@ -9,7 +9,7 @@ andromeda/
 ├── .gitignore                   # Excludes node_modules/, dist/, logs & OS metadata
 ├── README.md                    # GitHub repository overview & quick-start guide
 ├── PROJECT_FILES_GUIDE.md       # Workspace guide documenting every folder and file
-├── reference-media/             # Original reference .jpg/.mp4 media + hollow_stalker_villain_ref.jpg
+├── reference-media/             # Original reference .jpg/.mp4 media + hollow_stalker_villain_ref.jpg + kael_shield_comic_ref.jpg
 └── shattered-continuum/         # Multi-page Vite + TypeScript CRT Terminal & 2D Game
     ├── README.md                # Multi-page tour guide, controls & run/build commands
     ├── package.json             # TypeScript & Vite dependencies
@@ -31,7 +31,7 @@ andromeda/
     │       └── tour-astraea.jpg
     └── src/
         ├── engine/
-        │   └── RenderCache2D.ts # Pre-baked 64x64 glow stamps, hex dome canvas & offscreen Astraea backdrop cache
+        │   └── RenderCache2D.ts # Pre-baked glow stamps, hex dome, comic sky/moon/cliff tile & glass bubble shield caches
         ├── levels/
         │   ├── astraea9.ldtk.json # LDtk-schema campaign geometry, moving platforms, geysers, checkpoints, crystals & video rifts
         │   └── LevelLoader.ts   # Typed LDtk JSON loader & rock profile pre-builder
@@ -53,9 +53,9 @@ andromeda/
             ├── Entities2D.ts    # HeroId, EnemyArchetype, Player (Shield/Plunge/PhantomEdge), FloorEruption, 3-Phase Boss types
             ├── DiegeticRift2D.ts# Offscreen 24fps crystal-masked video rift compositor (auto-pauses offscreen)
             ├── World2D.ts       # Responsive-viewport Astraea-9 cliffs, Dorm 4B threshold, geysers, checkpoints & backdrop cache
-            ├── AnimeSprites2D.ts# Astral Knight Kael, Cyber-Valkyrie Vex, Void Villains & 4-Armed Travelling-Shadow Boss
+            ├── AnimeSprites2D.ts# Kael (denim/galaxy/vortex/bubble), Vex, Kary, Void Villains & 4-Armed Boss
             ├── RiftBreachSequence.ts # Standalone 2D breach reference renderer
-            └── ArenaGame2D.ts   # Responsive 60Hz combat engine: Sword, Plunge, Shield/Parry, Phantom Dodge, Blade Clash & Endless Waves
+            └── ArenaGame2D.ts   # Responsive 60Hz combat engine: Vortex/Sword, Plunge, Omni-Reflect Shield, Blade Clash & Endless Waves
 ```
 
 ## Quick Start

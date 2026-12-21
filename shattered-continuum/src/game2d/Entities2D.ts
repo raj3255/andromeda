@@ -41,6 +41,9 @@ export interface PlayerState2D {
   shieldParryTimer: number;
   shieldRegenDelay: number;
   shieldBrokenTimer: number;
+  shieldTimer: number;
+  shieldCooldown: number;
+  shieldReflectFlash: number;
   grounded: boolean;
   jumpHeld: boolean;
   jumpsLeft: number;
@@ -212,6 +215,7 @@ export interface GroundShockwave2D {
   width: number;
   height: number;
   life: number;
+  reflected?: boolean;
 }
 
 export interface Shard2D {

@@ -10,7 +10,7 @@ const FILES = [
     name: 'KAEL',
     role: 'Hero #1 // Cosmic Heart',
     origin: 'Earth (Milky Way)',
-    tech: 'Cosmic Bolts, Gravity Dash, Supernova Strike',
+    tech: 'Singularity Vortex, Omni-Reflect Bubble [Q], Supernova',
     status: 'DEPLOYED -> ASTRAEA-9',
     href: './play.html',
     portrait: '   .---.\n  / o-o \\\n  \\  -  /\n /|  *  |\\\n  | (o) |'

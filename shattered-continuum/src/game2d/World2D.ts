@@ -19,6 +19,8 @@ export class World2D {
   private stars: { x: number; y: number; r: number; twinkle: number; color: string }[] = [];
   private mistClouds: { x: number; y: number; rx: number; speed: number }[] = [];
   private cinders: { x: number; y: number; vx: number; vy: number; r: number; color: string }[] = [];
+  private floatingBoulders: { x: number; y: number; r: number; rot: number; phase: number }[] = [];
+  private cliffButtes: { x: number; w: number; h: number }[] = [];
 
   constructor() {
     const palette = ['#ffffff', '#9ce6ff', '#ffdca8', '#d5a8ff'];
@@ -35,9 +37,9 @@ export class World2D {
     for (let i = 0; i < 12; i++) {
       this.mistClouds.push({
         x: (i / 12) * this.worldWidth,
-        y: 576 + (Math.random() - 0.5) * 12,
-        rx: 95 + Math.random() * 88,
-        speed: 16 + Math.random() * 18
+        y: 578 + (i % 3) * 4,
+        rx: 68 + (i % 4) * 18,
+        speed: 14 + (i % 3) * 7
       });
     }
 
@@ -49,6 +51,24 @@ export class World2D {
         vy: -22 - Math.random() * 34,
         r: 2,
         color: i % 3 === 0 ? '#5cecff' : i % 3 === 1 ? '#ff9d3b' : '#b66cff'
+      });
+    }
+
+    for (let i = 0; i < 18; i++) {
+      this.floatingBoulders.push({
+        x: 340 + i * 168 + (i % 3) * 24,
+        y: 195 + (i % 5) * 46,
+        r: 14 + (i % 4) * 6,
+        rot: (i * 0.7) % (Math.PI * 2),
+        phase: i * 1.15
+      });
+    }
+
+    for (let i = 0; i < 9; i++) {
+      this.cliffButtes.push({
+        x: 160 + i * 285,
+        w: 130 + (i % 3) * 44,
+        h: 128 + (i % 4) * 32
       });
     }
   }
@@ -91,10 +111,10 @@ export class World2D {
     }
     ctx.globalAlpha = 1;
 
-    // 2. Relativistic Black Hole & Fractured Colliding Moons positioned cleanly inside viewW
+    // 2. Upper-Left Cosmic Singularity Vortex & Upper-Right Shattering Comic Moon
     const bhScale = bossDefeated ? 0.72 : 1.0;
-    this.drawBlackHole(ctx, w * 0.22 - camX * 0.06, 170, 72 * bhScale, elapsed);
-    this.drawCollidingMoons(ctx, w * 0.80 - camX * 0.08, 160, elapsed, bossDefeated);
+    this.drawBlackHole(ctx, w * 0.14 - camX * 0.04, 88, 56 * bhScale, elapsed);
+    this.drawCollidingMoons(ctx, w * 0.78 - camX * 0.06, 205, elapsed, bossDefeated);
 
     // 3. Dorm 4B Back Wall Framing in Zone 0 (x = 0..475)
     const dormWallRight = 475 - camX;
@@ -135,28 +155,131 @@ export class World2D {
       ctx.restore();
     }
 
-    // 5. Distant Jagged Mountain Crags
-    ctx.fillStyle = '#0d091c';
+    // 5. Layer 1: Far Stepped Comic Canyon Mesas (parallax 0.16)
+    ctx.fillStyle = '#282131';
+    ctx.strokeStyle = '#0a0810';
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, h);
-    for (let sx = -40; sx <= w + 60; sx += 55) {
-      const sample = sx + camX * 0.24;
-      const peak = 408 + Math.sin(sample * 0.006) * 68 + Math.cos(sample * 0.018) * 30;
-      ctx.lineTo(sx, peak);
+    for (let sx = -40; sx <= w + 70; sx += 52) {
+      const sample = sx + camX * 0.16;
+      const step = Math.floor(sample / 145);
+      const ridge = 442 + ((step * 53) % 52) - 24 + (Math.sin(sample * 0.014) > 0.25 ? -22 : 10);
+      ctx.lineTo(sx, ridge);
     }
     ctx.lineTo(w, h);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
 
-    // 6. Shattered Obsidian Spires & Ruin Pillars
+    // Sunlit top mesa highlights
+    ctx.strokeStyle = '#3c3246';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (let sx = -40; sx <= w + 70; sx += 52) {
+      const sample = sx + camX * 0.16;
+      const step = Math.floor(sample / 145);
+      const ridge = 444 + ((step * 53) % 52) - 24 + (Math.sin(sample * 0.014) > 0.25 ? -22 : 10);
+      if (sx === -40) ctx.moveTo(sx, ridge);
+      else ctx.lineTo(sx, ridge);
+    }
+    ctx.stroke();
+
+    // 5B. Layer 2: Mid-Ground Chiseled Comic Cliff Buttes (parallax 0.34)
+    for (const butte of this.cliffButtes) {
+      const bx = ((butte.x - camX * 0.34) % 2565 + 2565) % 2565 - 160;
+      if (bx + butte.w < -40 || bx > w + 40) continue;
+      const topY = this.groundY - butte.h;
+      ctx.fillStyle = '#3a3140';
+      ctx.strokeStyle = '#09070d';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(bx, this.groundY + 10);
+      ctx.lineTo(bx + 18, topY + 24);
+      ctx.lineTo(bx + 32, topY);
+      ctx.lineTo(bx + butte.w - 28, topY + 6);
+      ctx.lineTo(bx + butte.w - 8, topY + 34);
+      ctx.lineTo(bx + butte.w, this.groundY + 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Right-side shadow face + top sunlit plateau rim
+      ctx.fillStyle = '#1f1924';
+      ctx.beginPath();
+      ctx.moveTo(bx + butte.w * 0.58, topY + 4);
+      ctx.lineTo(bx + butte.w - 28, topY + 6);
+      ctx.lineTo(bx + butte.w - 8, topY + 34);
+      ctx.lineTo(bx + butte.w, this.groundY + 10);
+      ctx.lineTo(bx + butte.w * 0.62, this.groundY + 10);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#574a55';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(bx + 32, topY + 2);
+      ctx.lineTo(bx + butte.w - 28, topY + 8);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#09070d';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(bx + 36, topY + 22);
+      ctx.lineTo(bx + 44, topY + 66);
+      ctx.moveTo(bx + 54, topY + 30);
+      ctx.lineTo(bx + 62, topY + 72);
+      ctx.stroke();
+    }
+
+    // 5C. Floating 3D-Faceted Comic Boulders (parallax 0.55)
+    for (const b of this.floatingBoulders) {
+      const bx = ((b.x - camX * 0.55) % 3024 + 3024) % 3024 - 120;
+      if (bx < -40 || bx > w + 40) continue;
+      const by = b.y + Math.sin(elapsed * 1.45 + b.phase) * 9;
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(b.rot + Math.sin(elapsed * 0.6 + b.phase) * 0.08);
+      const r = b.r;
+      ctx.fillStyle = '#5d5058';
+      ctx.strokeStyle = '#08060c';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-r, -r * 0.25);
+      ctx.lineTo(-r * 0.35, -r * 0.92);
+      ctx.lineTo(r * 0.72, -r * 0.65);
+      ctx.lineTo(r, r * 0.28);
+      ctx.lineTo(r * 0.22, r * 0.86);
+      ctx.lineTo(-r * 0.78, r * 0.58);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#2c252f';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.1, -r * 0.1);
+      ctx.lineTo(r, r * 0.28);
+      ctx.lineTo(r * 0.22, r * 0.86);
+      ctx.lineTo(-r * 0.78, r * 0.58);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.3, -r * 0.4);
+      ctx.lineTo(r * 0.15, -r * 0.08);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 6. Chiseled Comic Stone Monolith Pillars
     for (const pil of this.level.ruinPillars) {
       const px = pil.x - camX * 0.72;
       if (px < -100 || px > w + 100) continue;
       ctx.save();
       ctx.translate(px, pil.y);
       ctx.rotate(pil.tilt);
-      ctx.fillStyle = '#121226';
-      ctx.strokeStyle = '#06050e';
+      ctx.fillStyle = '#352d3b';
+      ctx.strokeStyle = '#08060c';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(-22, 0);
@@ -164,6 +287,15 @@ export class World2D {
       ctx.lineTo(4, -pil.h - 22);
       ctx.lineTo(18, -pil.h + 10);
       ctx.lineTo(24, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#1d1823';
+      ctx.beginPath();
+      ctx.moveTo(4, -pil.h - 22);
+      ctx.lineTo(18, -pil.h + 10);
+      ctx.lineTo(24, 0);
+      ctx.lineTo(2, 0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -266,46 +398,14 @@ export class World2D {
     elapsed: number,
     calmed: boolean
   ): void {
+    const moonCanvas = RenderCache2D.getComicMoonCanvas();
     ctx.save();
-    ctx.translate(cx, cy);
-    const drift = calmed ? 26 : 0;
-
-    const m1x = -38 - drift;
-    const m1y = 10;
-    ctx.fillStyle = '#3f76a3';
-    ctx.beginPath();
-    ctx.arc(m1x, m1y, 52, 0, Math.PI * 2);
-    ctx.fill();
-    RenderCache2D.drawGlow(ctx, 'cyan', m1x - 12, m1y - 12, 46, 0.42);
-
-    ctx.strokeStyle = 'rgba(155, 228, 255, 0.42)';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.ellipse(m1x, m1y, 82, 19, -0.35, 0, Math.PI * 2);
-    ctx.stroke();
-
-    const m2x = 34 + drift;
-    const m2y = -18;
-    ctx.fillStyle = calmed ? '#5e534a' : '#8d4c2c';
-    ctx.beginPath();
-    ctx.arc(m2x, m2y, 44, 0, Math.PI * 2);
-    ctx.fill();
-
+    ctx.translate(cx + (calmed ? 28 : 0), cy + (calmed ? -12 : 0));
+    ctx.drawImage(moonCanvas, -190, -190, 380, 380);
     if (!calmed) {
-      const pulse = 1 + Math.sin(elapsed * 5) * 0.16;
-      RenderCache2D.drawGlow(ctx, 'gold', -2, -4, 42 * pulse, 0.9);
-      ctx.strokeStyle = '#ff9933';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(-2, -4);
-      ctx.lineTo(18, -24);
-      ctx.lineTo(36, -18);
-      ctx.moveTo(-2, -4);
-      ctx.lineTo(-22, 16);
-      ctx.lineTo(-34, 28);
-      ctx.stroke();
+      const pulse = 0.52 + Math.sin(elapsed * 4.2) * 0.16;
+      RenderCache2D.drawGlow(ctx, 'gold', 78, 8, 68, pulse);
     }
-
     ctx.restore();
   }
 
@@ -321,37 +421,30 @@ export class World2D {
     viewW = this.logicalWidth,
     viewH = this.logicalHeight
   ): void {
-    // 1. Static Dorm Floor + Craggy Obsidian Terrain & Floating Ledges
+    // 1. Static Dorm Floor + Illustrated Comic Stone Cliff Slabs & Faceted Ledges
     const groundFillH = Math.max(160, viewH - this.groundY + 60);
+    const stoneTile = RenderCache2D.getComicStoneTileCanvas();
     for (const p of this.platforms) {
       const sx = p.x - camX;
       if (sx + p.w < -80 || sx > viewW + 80) continue;
 
       ctx.save();
       ctx.translate(sx, p.y);
-      ctx.fillStyle = p.kind === 'dorm' ? '#13182b' : '#15172c';
-      ctx.strokeStyle = '#05040c';
-      ctx.lineWidth = 2.5;
-
-      if (p.kind !== 'ledge') {
-        ctx.fillRect(0, 0, p.w, groundFillH);
-        ctx.strokeRect(0, 0, p.w, groundFillH);
-      } else {
-        ctx.beginPath();
-        p.jaggedProfile.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
-
-      ctx.strokeStyle = p.kind === 'dorm' ? '#8ee8ff' : '#56ecff';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(4, 2);
-      ctx.lineTo(p.w - 4, 2);
-      ctx.stroke();
 
       if (p.kind === 'dorm') {
+        ctx.fillStyle = '#13182b';
+        ctx.strokeStyle = '#05040c';
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(0, 0, p.w, groundFillH);
+        ctx.strokeRect(0, 0, p.w, groundFillH);
+
+        ctx.strokeStyle = '#8ee8ff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(4, 2);
+        ctx.lineTo(p.w - 4, 2);
+        ctx.stroke();
+
         ctx.strokeStyle = 'rgba(142, 232, 255, 0.24)';
         ctx.lineWidth = 1.4;
         for (let px = 45; px < p.w - 30; px += 72) {
@@ -361,17 +454,62 @@ export class World2D {
           ctx.stroke();
         }
       } else if (p.kind !== 'ledge') {
-        ctx.strokeStyle = 'rgba(75, 238, 255, 0.45)';
-        ctx.lineWidth = 1.8;
-        for (let fx = 65; fx < p.w - 45; fx += 145) {
-          if (sx + fx < -60 || sx + fx > viewW + 60) continue;
-          ctx.beginPath();
-          ctx.moveTo(fx, 6);
-          ctx.lineTo(fx - 15, 38);
-          ctx.lineTo(fx + 10, 74);
-          ctx.lineTo(fx - 8, 114);
-          ctx.stroke();
+        // Fill deeper cliff base & blit 512x240 pre-inked comic stone slab tile across span
+        ctx.fillStyle = '#141018';
+        ctx.fillRect(0, 0, p.w, groundFillH);
+        const tileH = Math.min(stoneTile.height, groundFillH);
+        for (let tx = 0; tx < p.w; tx += stoneTile.width) {
+          if (sx + tx > viewW + 40 || sx + tx + stoneTile.width < -40) continue;
+          const sliceW = Math.min(stoneTile.width, p.w - tx);
+          ctx.drawImage(stoneTile, 0, 0, sliceW, tileH, tx, 0, sliceW, tileH);
         }
+        // Bold comic ink cliff drop-off outlines on left & right walls
+        ctx.strokeStyle = '#08060c';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(0, 0, p.w, groundFillH);
+      } else {
+        // Sculpted 3D-faceted comic rock floating ledge
+        ctx.fillStyle = '#3c333e';
+        ctx.strokeStyle = '#08060c';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        p.jaggedProfile.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+        ctx.closePath();
+        ctx.fill();
+
+        // Lower dark cliff shadow belly
+        ctx.fillStyle = '#1e1822';
+        ctx.beginPath();
+        ctx.moveTo(p.w * 0.14, 16);
+        ctx.lineTo(p.w * 0.86, 16);
+        ctx.lineTo(p.w * 0.68, 42);
+        ctx.lineTo(p.w * 0.3, 44);
+        ctx.closePath();
+        ctx.fill();
+
+        // Sunlit top stone slab highlight
+        ctx.fillStyle = '#6b5b64';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(p.w, 0);
+        ctx.lineTo(p.w - 6, 10);
+        ctx.lineTo(6, 10);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        p.jaggedProfile.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+        ctx.closePath();
+        ctx.stroke();
+
+        // Inked slab crack ticks
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(p.w * 0.35, 1);
+        ctx.lineTo(p.w * 0.32, 16);
+        ctx.moveTo(p.w * 0.68, 1);
+        ctx.lineTo(p.w * 0.72, 14);
+        ctx.stroke();
       }
       ctx.restore();
     }
@@ -480,15 +618,23 @@ export class World2D {
       }
     }
 
-    // 7. Creeping Floor Mist (drawn smoothly in cliff zones)
+    // 7. Billowing Earthy Comic Dust Plumes along rocky ground
     for (const m of this.mistClouds) {
       const mx = ((m.x + elapsed * m.speed) % this.worldWidth) - camX;
       if (mx < -160 || mx > viewW + 160) continue;
       const wx = mx + camX;
       if (wx < 480 || (wx > 1880 && wx < 3320)) continue;
-      ctx.fillStyle = 'rgba(130, 185, 235, 0.14)';
+
+      ctx.fillStyle = 'rgba(42, 36, 46, 0.22)';
       ctx.beginPath();
-      ctx.ellipse(mx, m.y, m.rx, 14, 0, 0, Math.PI * 2);
+      ctx.ellipse(mx, m.y + 4, m.rx * 0.92, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(196, 184, 168, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(mx - m.rx * 0.34, m.y, m.rx * 0.42, 11, 0, 0, Math.PI * 2);
+      ctx.ellipse(mx, m.y - 4, m.rx * 0.52, 14, 0, 0, Math.PI * 2);
+      ctx.ellipse(mx + m.rx * 0.36, m.y + 1, m.rx * 0.38, 10, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
