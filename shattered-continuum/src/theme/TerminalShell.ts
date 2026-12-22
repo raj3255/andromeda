@@ -1,4 +1,5 @@
 import { SoundFX } from '../audio/SoundFX';
+import { CrazyGamesSDK } from '../sdk/CrazyGamesSDK';
 import { loadState, PageId, ThemeId, updateState } from './TerminalState';
 
 const PAGES: { id: PageId; label: string; href: string }[] = [
@@ -36,6 +37,29 @@ export function initTerminalShell(
   const persisted = loadState();
   const sfx = new SoundFX();
   sfx.muted = !persisted.sfxEnabled;
+
+  const qaMode = new URLSearchParams(window.location.search).get('qa') === '1';
+  CrazyGamesSDK.markLoadingStart();
+  void CrazyGamesSDK.init(qaMode).finally(() => {
+    CrazyGamesSDK.markLoadingStop();
+  });
+
+  CrazyGamesSDK.onExternalPauseChange((extPaused) => {
+    sfx.setExternalSuspend(extPaused);
+    if (activePage !== 'play') {
+      document.querySelectorAll<HTMLVideoElement>('video').forEach((v) => {
+        if (extPaused) {
+          if (!v.paused) {
+            v.dataset.pausedByExternal = '1';
+            v.pause();
+          }
+        } else if (v.dataset.pausedByExternal === '1') {
+          delete v.dataset.pausedByExternal;
+          void v.play().catch(() => {});
+        }
+      });
+    }
+  });
 
   // Inject background + CRT + flash elements if not already present
   const ensureEl = <T extends HTMLElement>(id: string, tag: string): T => {

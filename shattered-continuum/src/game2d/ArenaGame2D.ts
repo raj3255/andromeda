@@ -42,6 +42,7 @@ export interface ArenaCallbacks {
   onRiftProximityChange?: (nearRift: RiftKind | null, climaxOpen: boolean) => void;
   onEnterNextWorldPortal?: () => void;
   onWaveUpdate?: (wave: number) => void;
+  onTogglePause?: () => void;
 }
 
 const FIXED_DT = 1 / 60;
@@ -260,11 +261,28 @@ export class ArenaGame2D {
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     window.addEventListener('keydown', (e) => {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (
+          e.code === 'Space' ||
+          e.code === 'ArrowUp' ||
+          e.code === 'ArrowDown' ||
+          e.code === 'ArrowLeft' ||
+          e.code === 'ArrowRight' ||
+          e.code === 'Tab'
+        ) {
+          e.preventDefault();
+        }
+      }
+      if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
+        e.preventDefault();
+        this.callbacks.onTogglePause?.();
+        return;
+      }
+
       this.keys.add(e.code);
       if (!this.active || this.paused) return;
 
       if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') {
-        e.preventDefault();
         if (!e.repeat) {
           this.player.jumpBufferTimer = 0.14;
         }
@@ -307,11 +325,11 @@ export class ArenaGame2D {
 
   private syncViewportMetrics(): void {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
-    const vw = Math.max(640, window.innerWidth || 1280);
-    const vh = Math.max(480, window.innerHeight || 720);
+    const vw = Math.max(320, window.innerWidth || 1280);
+    const vh = Math.max(240, window.innerHeight || 720);
     const aspect = vw / vh;
 
-    // Desktop widescreen framing
+    // Desktop widescreen framing (supports compact CrazyGames embeds such as 800x450)
     this.viewH = 720;
     this.viewW = Math.max(1120, Math.min(1600, Math.round(720 * aspect)));
 
@@ -360,9 +378,67 @@ export class ArenaGame2D {
     this.elBossWrap.classList.add('hidden');
   }
 
+  public isPaused(): boolean {
+    return this.paused;
+  }
+
   public setPaused(p: boolean): void {
     this.paused = p;
-    if (p) this.clearHeldInputs();
+    this.diegeticRift.setPaused(p);
+    if (p) {
+      this.clearHeldInputs();
+    } else {
+      this.lastTime = performance.now();
+    }
+  }
+
+  public reviveWithSupernova(): void {
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+    this.clearHeldInputs();
+    this.player.hp = this.player.maxHp;
+    this.player.shieldEnergy = this.player.maxShieldEnergy;
+    this.player.shieldCooldown = 0;
+    this.player.shieldBrokenTimer = 0;
+    this.player.invulnTimer = 2.2;
+    this.player.vx = 0;
+    this.player.vy = 0;
+    this.supernovaCharge = 100;
+    this.projectiles = this.projectiles.filter(
+      (pr) => pr.fromPlayer || Math.hypot(pr.x - this.player.x, pr.y - (this.player.y - 54)) > 280
+    );
+    this.active = true;
+    this.paused = false;
+    this.diegeticRift.setPaused(false);
+    this.canvas.classList.remove('hidden');
+    this.hudRoot.classList.remove('hidden');
+    this.sfx.playRadiantChirp();
+    this.spawnBurst(this.player.x, this.player.y - 58, '#ffd479', 26, 320);
+    this.addFloatText(this.player.x, this.player.y - 126, 'COSMIC REVIVE // OVERDRIVE 100%!', '#ffd479', 1.35);
+    this.updateHUD();
+    this.lastTime = performance.now();
+    this.accumulator = 0;
+    this.loop(this.lastTime);
+  }
+
+  public grantBonusShards(amount: number): void {
+    this.stellarShards += amount;
+    this.sfx.playShardPickup();
+    this.spawnBurst(this.player.x, this.player.y - 72, '#ffd479', 16, 230);
+    this.addFloatText(this.player.x, this.player.y - 120, `+${amount} BONUS SHARDS!`, '#ffd479', 1.3);
+    this.updateHUD();
+    this.callbacks.onShardChange?.(this.stellarShards);
+  }
+
+  public forceTestDefeat(): void {
+    if (!this.active) return;
+    this.player.hp = 0;
+    this.active = false;
+    this.diegeticRift.setPaused(true);
+    this.updateHUD();
+    this.callbacks.onDefeat(this.stellarShards);
   }
 
   public getFps(): number {
@@ -2500,8 +2576,8 @@ export class ArenaGame2D {
   private render(dt: number, interpAlpha: number): void {
     const ctx = this.ctx;
     const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
-    const vw = Math.max(640, window.innerWidth || 1280);
-    const vh = Math.max(480, window.innerHeight || 720);
+    const vw = Math.max(320, window.innerWidth || 1280);
+    const vh = Math.max(240, window.innerHeight || 720);
     const cw = Math.floor(vw * dpr);
     const ch = Math.floor(vh * dpr);
     if (this.canvas.width !== cw || this.canvas.height !== ch) {

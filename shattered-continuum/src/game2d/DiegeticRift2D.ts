@@ -30,6 +30,7 @@ export class DiegeticRift2D {
 
   public climaxOpen = false;
   public climaxOpenProgress = 0;
+  private paused = false;
 
   private readonly fractureNorm: [number, number][] = [
     [0.04, 0.04],
@@ -121,7 +122,18 @@ export class DiegeticRift2D {
     this.climaxVideo.pause();
   }
 
+  public setPaused(p: boolean): void {
+    this.paused = p;
+    if (p) {
+      this.dormVideo.pause();
+      this.climaxVideo.pause();
+    } else if (this.climaxOpen && this.climaxVideo.paused) {
+      void this.climaxVideo.play().catch(() => {});
+    }
+  }
+
   public update(dt: number, camX: number, viewW: number): void {
+    if (this.paused) return;
     // Auto-pause Dorm MP4 when scrolled offscreen so zero background video CPU/GPU waste occurs in combat!
     const dormScreenX = this.dormDef.x - camX;
     const dormVisible = dormScreenX + this.dormDef.w >= -160 && dormScreenX <= viewW + 160;

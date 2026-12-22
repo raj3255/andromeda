@@ -6,6 +6,7 @@ export class SoundFX {
   private ctx: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private lastPlayed = new Map<string, number>();
+  private externallySuspended = false;
   public muted = false;
 
   public unlock(): void {
@@ -33,7 +34,24 @@ export class SoundFX {
 
   public toggleMute(): boolean {
     this.muted = !this.muted;
+    if (this.ctx) {
+      if (this.muted || this.externallySuspended) {
+        if (this.ctx.state === 'running') void this.ctx.suspend().catch(() => {});
+      } else if (this.ctx.state === 'suspended') {
+        void this.ctx.resume().catch(() => {});
+      }
+    }
     return this.muted;
+  }
+
+  public setExternalSuspend(suspended: boolean): void {
+    this.externallySuspended = suspended;
+    if (!this.ctx) return;
+    if (suspended) {
+      if (this.ctx.state === 'running') void this.ctx.suspend().catch(() => {});
+    } else if (!this.muted && this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => {});
+    }
   }
 
   private canPlay(key: string, minGapMs = 38): boolean {
@@ -45,7 +63,7 @@ export class SoundFX {
   }
 
   private getContext(): AudioContext | null {
-    if (this.muted) return null;
+    if (this.muted || this.externallySuspended) return null;
     if (!this.ctx) this.unlock();
     return this.ctx;
   }

@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Mono:wght@400;700&display=swap" />
+    <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js" defer></script>
     <link rel="stylesheet" href="/src/theme/terminal.css" />
   </head>
   <body class="theme-astraea crt-on play-mode">
@@ -43,6 +44,9 @@
               </button>
               <button type="button" tabindex="-1" class="term-btn" id="btn-strip-replay" style="padding:3px 7px;font-size:10px;">
                 ↻ REPLAY
+              </button>
+              <button type="button" tabindex="-1" class="term-btn gold hidden" id="btn-bonus-shards-ad" style="padding:3px 7px;font-size:10px;">
+                ▶ 2x SHARDS (+15)
               </button>
               <button type="button" tabindex="-1" class="term-btn primary hidden" id="btn-endless-waves" style="padding:3px 7px;font-size:10px;">
                 ∞ ENDLESS WAVES
@@ -84,6 +88,9 @@
             </button>
             <button type="button" tabindex="-1" class="term-btn gold" id="btn-jump-rift" style="flex:1;padding:4px 6px;font-size:10px;">
               [RIFT FINALE]
+            </button>
+            <button type="button" tabindex="-1" class="term-btn" id="btn-pause-game" style="padding:4px 6px;font-size:10px;" title="Pause [ESC]">
+              [⏸]
             </button>
           </div>
         </div>
@@ -186,6 +193,8 @@
         </div>
       </div>
     </section>
+
+    <div id="cg-qa-bar" class="hidden"></div>
 
     <section id="play-overlay" class="hidden">
       <div id="play-overlay-card" class="term-panel overlay-card"></div>

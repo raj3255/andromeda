@@ -24,6 +24,25 @@ const BOOT_LINES = [
 ];
 
 let bootToken = 0;
+let memoryBooted = false;
+
+function isBooted(): boolean {
+  if (memoryBooted) return true;
+  try {
+    return window.sessionStorage.getItem('sc_booted') === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markBooted(): void {
+  memoryBooted = true;
+  try {
+    window.sessionStorage.setItem('sc_booted', '1');
+  } catch {
+    // Ignore blocked third-party storage SecurityError
+  }
+}
 
 function sleep(ms: number, token: number): Promise<boolean> {
   return new Promise((res) => setTimeout(() => res(token === bootToken), ms));
@@ -45,7 +64,7 @@ async function runFastBoot(): Promise<void> {
 
   document.getElementById('btn-skip-boot')?.addEventListener('click', () => {
     bootToken++;
-    sessionStorage.setItem('sc_booted', '1');
+    markBooted();
     renderHub();
   });
 
@@ -62,7 +81,7 @@ async function runFastBoot(): Promise<void> {
     if (!(await sleep(140, token))) return;
   }
 
-  sessionStorage.setItem('sc_booted', '1');
+  markBooted();
   renderHub();
 }
 
@@ -85,6 +104,11 @@ function renderHub(): void {
         <span>HERO #1: <b>KAEL</b></span>
         <span>HERO #2: <b>VEX</b></span>
         <span>SHARDS: <b>${state.shards}</b></span>
+      </div>
+
+      <div class="btn-row" style="margin:0 0 12px;gap:8px;justify-content:center;">
+        <a class="term-btn gold" id="btn-hub-play" href="./play.html" style="font-size:13px;padding:9px 16px;">▶ PLAY NOW — ASTRAEA-9 ARENA</a>
+        <a class="term-btn primary" id="btn-hub-boss" href="./play.html?boss=1" style="font-size:13px;padding:9px 14px;">⚔ FIGHT BOSS</a>
       </div>
 
       <div class="tour-grid">
@@ -179,12 +203,12 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space' && document.getElementById('boot-lines')) {
     e.preventDefault();
     bootToken++;
-    sessionStorage.setItem('sc_booted', '1');
+    markBooted();
     renderHub();
   }
 });
 
-if (sessionStorage.getItem('sc_booted')) {
+if (isBooted()) {
   renderHub();
 } else {
   void runFastBoot();

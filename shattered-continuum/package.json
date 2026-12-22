@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "zip:crazygames": "npm run build && powershell -NoProfile -Command \"if (Test-Path crazygames-build.zip) { Remove-Item crazygames-build.zip -Force }; Compress-Archive -Path 'dist\\*' -DestinationPath 'crazygames-build.zip' -Force\""
   },
   "devDependencies": {
     "typescript": "^5.7.3",

@@ -14,3 +14,6 @@ npm-debug.log*
 # OS / Editor metadata
 .DS_Store
 Thumbs.db
+
+# Portal submission packages
+*.zip

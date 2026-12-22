@@ -1241,6 +1241,85 @@ body.play-mode #rift-hud-strip {
   }
 }
 
+/* CrazyGames embedded desktop iframe optimization (800x450, 907x510, compact heights) */
+@media (max-width: 960px), (max-height: 560px) {
+  body.play-mode #top-bar {
+    top: 4px;
+    padding: 3px 8px;
+  }
+  body.play-mode .bar-link,
+  body.play-mode .bar-btn {
+    padding: 3px 6px;
+    font-size: 10px;
+  }
+  body.play-mode #hud-top-bar {
+    top: 36px;
+    left: 6px;
+    right: 6px;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  body.play-mode #hud-center-stack {
+    order: 0;
+    flex: 1 1 auto;
+    min-width: 190px;
+    max-width: 420px;
+  }
+  body.play-mode #hud-comms {
+    order: 0;
+    flex: 0 1 220px;
+    min-width: 145px;
+    max-width: 230px;
+    padding: 5px 8px;
+  }
+  body.play-mode #hud-comms-text {
+    font-size: 10px;
+    line-height: 1.28;
+  }
+  body.play-mode #hud-stats {
+    order: 0;
+    flex: 0 0 auto;
+    min-width: 148px;
+    padding: 5px 8px;
+    font-size: 10px;
+  }
+  body.play-mode #hud-bottom {
+    bottom: 6px;
+    gap: 6px;
+  }
+  body.play-mode #hud-vitals {
+    width: 184px;
+    padding: 5px 8px;
+  }
+  body.play-mode .skill-slot {
+    width: 52px;
+    height: 46px;
+  }
+  body.play-mode .skill-icon {
+    font-size: 14px;
+    margin-top: 4px;
+  }
+}
+
+#cg-qa-bar {
+  position: fixed;
+  left: 6px;
+  top: 128px;
+  z-index: 80;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  max-width: 220px;
+  padding: 4px 7px;
+  background: rgba(6, 9, 16, 0.92);
+  border: 1px solid var(--gold);
+  border-radius: 5px;
+  font-size: 9.5px;
+  color: #eef4ff;
+  pointer-events: auto;
+}
+
 @media (max-width: 560px) {
   #hud-skills {
     display: none;

@@ -1,4 +1,5 @@
 import { UpgradeState } from '../game2d/Entities2D';
+import { CrazyGamesSDK } from '../sdk/CrazyGamesSDK';
 
 export type ThemeId = 'dorm' | 'anchor' | 'astraea' | 'vespera';
 export type PageId = 'hub' | 'omen' | 'anchor' | 'play' | 'vespera' | 'dossiers';
@@ -29,12 +30,16 @@ const DEFAULT_STATE: PersistedState = {
   bossDefeated: false
 };
 
+let inMemoryState: PersistedState | null = null;
+
 export function loadState(): PersistedState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return structuredClone(DEFAULT_STATE);
+    const raw = CrazyGamesSDK.getDataItem(STORAGE_KEY);
+    if (!raw) {
+      return inMemoryState ? structuredClone(inMemoryState) : structuredClone(DEFAULT_STATE);
+    }
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
-    return {
+    const hydrated: PersistedState = {
       crtEnabled: parsed.crtEnabled ?? DEFAULT_STATE.crtEnabled,
       sfxEnabled: parsed.sfxEnabled ?? DEFAULT_STATE.sfxEnabled,
       themeOverride: parsed.themeOverride ?? null,
@@ -47,16 +52,19 @@ export function loadState(): PersistedState {
       anchorLocked: parsed.anchorLocked ?? false,
       bossDefeated: parsed.bossDefeated ?? false
     };
+    inMemoryState = hydrated;
+    return structuredClone(hydrated);
   } catch {
-    return structuredClone(DEFAULT_STATE);
+    return inMemoryState ? structuredClone(inMemoryState) : structuredClone(DEFAULT_STATE);
   }
 }
 
 export function saveState(next: PersistedState): void {
+  inMemoryState = structuredClone(next);
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    CrazyGamesSDK.setDataItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
-    // Ignore private-mode storage restrictions
+    // Keep in-memory state if serialization fails
   }
 }
 

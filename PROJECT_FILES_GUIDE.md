@@ -31,6 +31,8 @@ andromeda/
     │       ├── tour-astraea.jpg
     │       └── astraea-comic-bg.jpg # Painted 16:9 dark-anime cosmic backdrop for play.html
     └── src/
+        ├── sdk/
+        │   └── CrazyGamesSDK.ts # Async CrazyGames SDK v3 bridge (lifecycle, midgame/rewarded ads, data fallback, ?qa=1 telemetry)
         ├── engine/
         │   └── RenderCache2D.ts # Pre-baked glow stamps, hex dome, comic sky backdrop/cliff tile & glass bubble shield caches
         ├── levels/
@@ -39,9 +41,9 @@ andromeda/
         ├── audio/
         │   └── SoundFX.ts       # Web Audio API synth with pooled NoiseBuffer & cooldown throttling (sword, shield, parry, clash)
         ├── theme/
-        │   ├── terminal.css     # FOUC-free stylesheet, flex-wrap #hud-top-bar, poise/shield bars, CRT scanlines
-        │   ├── TerminalState.ts # localStorage persistence (theme, CRT/SFX toggles, shards, upgrades)
-        │   ├── TerminalShell.ts # Cracked-glass #bg-canvas (skipped on play.html), floating #top-bar, glitch & golden flash FX
+        │   ├── terminal.css     # FOUC-free stylesheet, iframe-responsive #hud-top-bar (800x450/907x510), poise/shield bars
+        │   ├── TerminalState.ts # CrazyGames.SDK.data + localStorage/memory persistence
+        │   ├── TerminalShell.ts # SDK v3 boot/loading hooks, visibility/ad audio suspend, floating #top-bar
         │   └── TourArtCanvas.ts # Live 16:9 animated 2D anime key-art canvases (Stalker & Neo-Vespera)
         ├── pages/
         │   ├── hubPage.ts       # index.html controller
