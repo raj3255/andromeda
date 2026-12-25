@@ -8,9 +8,11 @@
     "build": "tsc && vite build",
     "build:cg-flat": "powershell -NoProfile -Command \"$env:VITE_PORTAL='crazygames'; npm run build; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; node scripts/build-flat-cg.mjs\"",
     "build:poki": "powershell -NoProfile -Command \"$env:VITE_PORTAL='poki'; npx tsc; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; npx vite build --outDir dist-poki\"",
+    "build:itch": "powershell -NoProfile -Command \"$env:VITE_PORTAL='itch'; npx tsc; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; npx vite build --outDir dist-itch\"",
     "preview": "vite preview",
     "zip:crazygames": "powershell -NoProfile -Command \"$env:VITE_PORTAL='crazygames'; npm run build; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; if (Test-Path crazygames-build.zip) { Remove-Item crazygames-build.zip -Force }; Compress-Archive -Path 'dist\\*' -DestinationPath 'crazygames-build.zip' -Force\"",
-    "zip:poki": "powershell -NoProfile -Command \"npm run build:poki; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; if (Test-Path poki-build.zip) { Remove-Item poki-build.zip -Force }; Compress-Archive -Path 'dist-poki\\*' -DestinationPath 'poki-build.zip' -Force\""
+    "zip:poki": "powershell -NoProfile -Command \"npm run build:poki; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; if (Test-Path poki-build.zip) { Remove-Item poki-build.zip -Force }; Compress-Archive -Path 'dist-poki\\*' -DestinationPath 'poki-build.zip' -Force\"",
+    "zip:itch": "powershell -NoProfile -Command \"npm run build:itch; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; if (Test-Path itch-build.zip) { Remove-Item itch-build.zip -Force }; Compress-Archive -Path 'dist-itch\\*' -DestinationPath 'itch-build.zip' -Force\""
   },
   "devDependencies": {
     "typescript": "^5.7.3",

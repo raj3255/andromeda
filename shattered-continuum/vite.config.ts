@@ -1,7 +1,12 @@
 import { defineConfig, Plugin } from 'vite';
 
 function portalSdkPlugin(): Plugin {
-  const portal = process.env.VITE_PORTAL === 'poki' ? 'poki' : 'crazygames';
+  const portal =
+    process.env.VITE_PORTAL === 'poki'
+      ? 'poki'
+      : process.env.VITE_PORTAL === 'itch'
+        ? 'itch'
+        : 'crazygames';
   const src =
     portal === 'poki'
       ? 'https://game-cdn.poki.com/scripts/v2/poki-sdk.js'
@@ -10,6 +15,9 @@ function portalSdkPlugin(): Plugin {
   return {
     name: 'portal-sdk-inject',
     transformIndexHtml(html) {
+      if (portal === 'itch') {
+        return html;
+      }
       return {
         html,
         tags: [

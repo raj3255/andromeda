@@ -5,6 +5,8 @@ dist/
 **/dist/
 dist-poki/
 **/dist-poki/
+dist-itch/
+**/dist-itch/
 dist-cg-upload/
 **/dist-cg-upload/
 *.tsbuildinfo
