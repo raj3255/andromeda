@@ -28,8 +28,8 @@ const xml = `<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="
   <Item class="Lighting" referent="RBX_LIGHTING">
     <Properties>
       <string name="Name">Lighting</string>
-      <float name="Brightness">1.5</float>
-      <string name="TimeOfDay">00:00:00</string>
+      <float name="Brightness">2.6</float>
+      <string name="TimeOfDay">21:30:00</string>
     </Properties>
   </Item>
   <Item class="ReplicatedStorage" referent="RBX_REP">

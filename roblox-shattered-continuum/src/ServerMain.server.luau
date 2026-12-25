@@ -23,19 +23,29 @@ local stateSync = Instance.new("RemoteEvent")
 stateSync.Name = "StateSync"
 stateSync.Parent = remotes
 
--- Build Andromeda Cosmic Lighting
-Lighting.ClockTime = 0
-Lighting.Brightness = 1.6
-Lighting.Ambient = Color3.fromRGB(36, 28, 56)
-Lighting.OutdoorAmbient = Color3.fromRGB(58, 42, 86)
-Lighting.FogColor = Color3.fromRGB(16, 12, 32)
-Lighting.FogStart = 180
-Lighting.FogEnd = 750
+-- Build Andromeda Cosmic Lighting & Atmosphere
+Lighting.ClockTime = 21.5
+Lighting.Brightness = 2.6
+Lighting.Ambient = Color3.fromRGB(76, 66, 118)
+Lighting.OutdoorAmbient = Color3.fromRGB(102, 86, 152)
+Lighting.ColorShift_Top = Color3.fromRGB(165, 132, 255)
+Lighting.FogColor = Color3.fromRGB(22, 16, 44)
+Lighting.FogStart = 240
+Lighting.FogEnd = 920
+
+local atmosphere = Instance.new("Atmosphere")
+atmosphere.Density = 0.22
+atmosphere.Offset = 0.15
+atmosphere.Color = Color3.fromRGB(48, 32, 88)
+atmosphere.Decay = Color3.fromRGB(20, 12, 46)
+atmosphere.Glare = 0.25
+atmosphere.Haze = 1.15
+atmosphere.Parent = Lighting
 
 local bloom = Instance.new("BloomEffect")
-bloom.Intensity = 0.85
-bloom.Size = 24
-bloom.Threshold = 1.1
+bloom.Intensity = 1.15
+bloom.Size = 28
+bloom.Threshold = 0.95
 bloom.Parent = Lighting
 
 -- World Container
@@ -62,12 +72,12 @@ local function makePart(props)
 	return p
 end
 
--- Sky Landmarks: Black Hole + Accretion Ring + Colliding Molten Moons
+-- Sky Landmarks: Black Hole + Accretion Ring + Colliding Molten Moons (framed downrange +X)
 makePart({
 	Name = "AndromedaBlackHole",
 	Shape = Enum.PartType.Ball,
-	Size = Vector3.new(75, 75, 75),
-	Position = Vector3.new(110, 145, -180),
+	Size = Vector3.new(82, 82, 82),
+	Position = Vector3.new(395, 125, -75),
 	Color = Color3.fromRGB(4, 3, 10),
 	Material = Enum.Material.SmoothPlastic,
 	CanCollide = false,
@@ -76,11 +86,22 @@ makePart({
 makePart({
 	Name = "AccretionDiskOuter",
 	Shape = Enum.PartType.Cylinder,
-	Size = Vector3.new(3, 138, 138),
-	CFrame = CFrame.new(110, 145, -180) * CFrame.Angles(math.rad(14), math.rad(18), math.rad(68)),
+	Size = Vector3.new(3, 152, 152),
+	CFrame = CFrame.new(395, 125, -75) * CFrame.Angles(math.rad(14), math.rad(18), math.rad(68)),
 	Color = Color3.fromRGB(255, 198, 118),
 	Material = Enum.Material.Neon,
-	Transparency = 0.25,
+	Transparency = 0.2,
+	CanCollide = false,
+})
+
+makePart({
+	Name = "AccretionDiskInner",
+	Shape = Enum.PartType.Cylinder,
+	Size = Vector3.new(4, 108, 108),
+	CFrame = CFrame.new(395, 125, -75) * CFrame.Angles(math.rad(14), math.rad(18), math.rad(68)),
+	Color = Color3.fromRGB(168, 112, 255),
+	Material = Enum.Material.Neon,
+	Transparency = 0.15,
 	CanCollide = false,
 })
 
@@ -88,8 +109,8 @@ makePart({
 	Name = "CollidingMoonLeft",
 	Shape = Enum.PartType.Ball,
 	Size = Vector3.new(96, 96, 96),
-	Position = Vector3.new(285, 128, -210),
-	Color = Color3.fromRGB(108, 92, 82),
+	Position = Vector3.new(435, 116, 48),
+	Color = Color3.fromRGB(132, 110, 102),
 	Material = Enum.Material.Rock,
 	CanCollide = false,
 })
@@ -98,40 +119,63 @@ makePart({
 	Name = "CollidingMoonRight",
 	Shape = Enum.PartType.Ball,
 	Size = Vector3.new(112, 112, 112),
-	Position = Vector3.new(355, 144, -225),
-	Color = Color3.fromRGB(92, 78, 72),
+	Position = Vector3.new(468, 128, 122),
+	Color = Color3.fromRGB(116, 94, 88),
 	Material = Enum.Material.Rock,
 	CanCollide = false,
 })
 
-makePart({
+local moonMagma = makePart({
 	Name = "MoonImpactMagma",
 	Shape = Enum.PartType.Ball,
-	Size = Vector3.new(34, 34, 34),
-	Position = Vector3.new(320, 136, -195),
+	Size = Vector3.new(42, 42, 42),
+	Position = Vector3.new(446, 122, 85),
 	Color = Color3.fromRGB(255, 132, 42),
 	Material = Enum.Material.Neon,
 	CanCollide = false,
 })
+local moonGlow = Instance.new("PointLight")
+moonGlow.Color = Color3.fromRGB(255, 148, 64)
+moonGlow.Range = 60
+moonGlow.Brightness = 3
+moonGlow.Parent = moonMagma
 
--- Spawn Location (Zone 0: Dorm 4B Threshold)
+-- Spawn Location (Zone 0: Dorm 4B Threshold — oriented facing +X toward Astraea-9!)
 local spawnLoc = Instance.new("SpawnLocation")
 spawnLoc.Anchored = true
 spawnLoc.Size = Vector3.new(14, 2, 14)
-spawnLoc.Position = Vector3.new(-24, 1, 0)
-spawnLoc.Color = Color3.fromRGB(30, 38, 64)
+spawnLoc.CFrame = CFrame.new(-24, 1, 0) * CFrame.Angles(0, math.rad(-90), 0)
+spawnLoc.Color = Color3.fromRGB(36, 48, 84)
 spawnLoc.Material = Enum.Material.SmoothPlastic
 spawnLoc.TopSurface = Enum.SurfaceType.Smooth
 spawnLoc.Name = "DormSpawn"
 spawnLoc.Parent = worldFolder
 
--- Zone 0 Floor & Dorm Fracture Rift Arch
-makePart({ Name = "Zone0DormFloor", Size = Vector3.new(70, 8, 56), Position = Vector3.new(-10, -4, 0), Color = Color3.fromRGB(22, 26, 44), Material = Enum.Material.SmoothPlastic })
-local dormRift = makePart({ Name = "DormFractureArch", Size = Vector3.new(3, 18, 16), Position = Vector3.new(22, 9, 0), Color = Color3.fromRGB(168, 98, 255), Material = Enum.Material.Neon, Transparency = 0.35, CanCollide = false })
+-- Zone 0 Floor, Ren Anchor Desk, & Dorm Fracture Rift Arch
+makePart({ Name = "Zone0DormFloor", Size = Vector3.new(70, 8, 56), Position = Vector3.new(-10, -4, 0), Color = Color3.fromRGB(28, 32, 56), Material = Enum.Material.SmoothPlastic })
+makePart({ Name = "DormEdgeTrimL", Size = Vector3.new(70, 1.2, 1.2), Position = Vector3.new(-10, 0.2, -27.5), Color = Color3.fromRGB(110, 232, 255), Material = Enum.Material.Neon })
+makePart({ Name = "DormEdgeTrimR", Size = Vector3.new(70, 1.2, 1.2), Position = Vector3.new(-10, 0.2, 27.5), Color = Color3.fromRGB(110, 232, 255), Material = Enum.Material.Neon })
+local renDesk = makePart({ Name = "RenAnchorBeacon", Size = Vector3.new(6, 4, 4), Position = Vector3.new(-12, 2, -14), Color = Color3.fromRGB(68, 224, 168), Material = Enum.Material.Neon })
+local deskLight = Instance.new("PointLight")
+deskLight.Color = Color3.fromRGB(108, 240, 198)
+deskLight.Range = 28
+deskLight.Brightness = 2
+deskLight.Parent = renDesk
+
+local dormRift = makePart({ Name = "DormFractureArch", Size = Vector3.new(3, 18, 16), Position = Vector3.new(22, 9, 0), Color = Color3.fromRGB(168, 98, 255), Material = Enum.Material.Neon, Transparency = 0.25, CanCollide = false })
+makePart({ Name = "DormRiftPillarL", Size = Vector3.new(3, 20, 2.5), Position = Vector3.new(22, 10, -9), Color = Color3.fromRGB(110, 238, 255), Material = Enum.Material.Neon })
+makePart({ Name = "DormRiftPillarR", Size = Vector3.new(3, 20, 2.5), Position = Vector3.new(22, 10, 9), Color = Color3.fromRGB(110, 238, 255), Material = Enum.Material.Neon })
+local riftLight = Instance.new("PointLight")
+riftLight.Color = Color3.fromRGB(178, 118, 255)
+riftLight.Range = 42
+riftLight.Brightness = 2.6
+riftLight.Parent = dormRift
 
 -- Zone 1 Crystal Cliffs
-makePart({ Name = "Zone1CliffGround", Size = Vector3.new(135, 16, 62), Position = Vector3.new(92, -8, 0), Color = Color3.fromRGB(26, 24, 36) })
-makePart({ Name = "Zone1HighLedge", Size = Vector3.new(28, 4, 20), Position = Vector3.new(112, 12, -12), Color = Color3.fromRGB(36, 32, 48) })
+makePart({ Name = "Zone1CliffGround", Size = Vector3.new(135, 16, 62), Position = Vector3.new(92, -8, 0), Color = Color3.fromRGB(36, 32, 54) })
+makePart({ Name = "Zone1TrimL", Size = Vector3.new(135, 1.2, 1.2), Position = Vector3.new(92, 0.2, -30.5), Color = Color3.fromRGB(108, 238, 255), Material = Enum.Material.Neon })
+makePart({ Name = "Zone1TrimR", Size = Vector3.new(135, 1.2, 1.2), Position = Vector3.new(92, 0.2, 30.5), Color = Color3.fromRGB(108, 238, 255), Material = Enum.Material.Neon })
+makePart({ Name = "Zone1HighLedge", Size = Vector3.new(28, 4, 20), Position = Vector3.new(112, 12, -12), Color = Color3.fromRGB(52, 46, 74) })
 
 for _, cx in ipairs({ 45, 78, 122, 150, 268, 345 }) do
 	local cry = makePart({
@@ -143,23 +187,39 @@ for _, cx in ipairs({ 45, 78, 122, 150, 268, 345 }) do
 	})
 	local pt = Instance.new("PointLight")
 	pt.Color = Color3.fromRGB(108, 238, 255)
-	pt.Range = 26
-	pt.Brightness = 1.6
+	pt.Range = 36
+	pt.Brightness = 2.2
 	pt.Parent = cry
 end
 
 -- Zone 2 Meteor Chasm Floating Platforms
 for i, bx in ipairs({ 172, 198, 224 }) do
-	makePart({
+	local by = (i == 2) and 4 or 0
+	local bz = (i % 2 == 0) and 5 or -5
+	local br = makePart({
 		Name = "ChasmBridge_" .. i,
 		Size = Vector3.new(18, 4, 18),
-		Position = Vector3.new(bx, (i == 2) and 4 or 0, (i % 2 == 0) and 5 or -5),
-		Color = Color3.fromRGB(38, 35, 52),
+		Position = Vector3.new(bx, by, bz),
+		Color = Color3.fromRGB(54, 48, 76),
 	})
+	makePart({
+		Name = "ChasmBridgeRim_" .. i,
+		Size = Vector3.new(18.4, 0.8, 18.4),
+		Position = Vector3.new(bx, by - 1.5, bz),
+		Color = Color3.fromRGB(255, 204, 108),
+		Material = Enum.Material.Neon,
+	})
+	local bLight = Instance.new("PointLight")
+	bLight.Color = Color3.fromRGB(140, 224, 255)
+	bLight.Range = 28
+	bLight.Brightness = 1.6
+	bLight.Parent = br
 end
 
 -- Zone 3 Shattered Spire Boss Arena & Climax Rift Portal
-makePart({ Name = "Zone3SpireArena", Size = Vector3.new(150, 18, 86), Position = Vector3.new(315, -9, 0), Color = Color3.fromRGB(28, 25, 38) })
+makePart({ Name = "Zone3SpireArena", Size = Vector3.new(150, 18, 86), Position = Vector3.new(315, -9, 0), Color = Color3.fromRGB(38, 32, 56) })
+makePart({ Name = "ArenaRimL", Size = Vector3.new(150, 1.4, 1.4), Position = Vector3.new(315, 0.2, -42.5), Color = Color3.fromRGB(196, 86, 255), Material = Enum.Material.Neon })
+makePart({ Name = "ArenaRimR", Size = Vector3.new(150, 1.4, 1.4), Position = Vector3.new(315, 0.2, 42.5), Color = Color3.fromRGB(196, 86, 255), Material = Enum.Material.Neon })
 local climaxPortal = makePart({
 	Name = "NeoVesperaClimaxRift",
 	Shape = Enum.PartType.Cylinder,
@@ -207,23 +267,47 @@ local function getOrInitPlayerState(player)
 	return playerStates[player]
 end
 
-local function createMaskBillboard(parent, titleText)
-	local bbg = Instance.new("BillboardGui")
-	bbg.Size = UDim2.new(0, 90, 0, 90)
-	bbg.AlwaysOnTop = false
-	bbg.Adornee = parent
-	bbg.Parent = parent
-	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, 0, 1, 0)
-	lbl.BackgroundTransparency = 1
-	lbl.Text = titleText or "◉‿◉"
-	lbl.TextColor3 = Color3.fromRGB(255, 58, 92)
-	lbl.TextScaled = true
-	lbl.Font = Enum.Font.GothamBlack
-	lbl.Parent = bbg
+local function attachMaskFeatures(maskPart, eyeScale, eyeOffsetX)
+	-- Weld 3D glowing crimson eyes + razor grin directly onto the mask (-X faces player)
+	local s = eyeScale or 1
+	local offX = eyeOffsetX or -(maskPart.Size.X * 0.5 + 0.08)
+	local eyeOffsets = {
+		Vector3.new(offX, 0.85 * s, -0.95 * s),
+		Vector3.new(offX, 0.85 * s, 0.95 * s),
+	}
+	for idx, offset in ipairs(eyeOffsets) do
+		local eye = makePart({
+			Name = "MaskEye_" .. idx,
+			Size = Vector3.new(0.28, 0.7 * s, 0.95 * s),
+			CFrame = maskPart.CFrame * CFrame.new(offset),
+			Color = Color3.fromRGB(255, 42, 86),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Parent = maskPart,
+		})
+		eye.Anchored = false
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = maskPart
+		w.Part1 = eye
+		w.Parent = maskPart
+	end
+	local mouth = makePart({
+		Name = "MaskSmile",
+		Size = Vector3.new(0.24, 0.32 * s, 1.8 * s),
+		CFrame = maskPart.CFrame * CFrame.new(offX, -1.05 * s, 0),
+		Color = Color3.fromRGB(255, 42, 86),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Parent = maskPart,
+	})
+	mouth.Anchored = false
+	local wm = Instance.new("WeldConstraint")
+	wm.Part0 = maskPart
+	wm.Part1 = mouth
+	wm.Parent = maskPart
 end
 
--- Build 4-Armed Hollow Stalker Boss Model
+-- Build 4-Armed Hollow Stalker Boss Model (facing -X toward approaching hero)
 local bossModel = Instance.new("Model")
 bossModel.Name = "HollowStalkerBoss"
 bossModel.Parent = worldFolder
@@ -232,17 +316,22 @@ local bossBody = makePart({
 	Name = "CloakTorso",
 	Size = Vector3.new(12, 16, 10),
 	Position = Vector3.new(342, 8, 0),
-	Color = Color3.fromRGB(14, 10, 22),
+	Color = Color3.fromRGB(24, 16, 40),
 	Material = Enum.Material.Fabric,
 	Parent = bossModel,
 })
+local bossAura = Instance.new("PointLight")
+bossAura.Color = Color3.fromRGB(190, 78, 255)
+bossAura.Range = 45
+bossAura.Brightness = 2.4
+bossAura.Parent = bossBody
 
 local bossNeck = makePart({
 	Name = "SegmentedBambooNeck",
 	Shape = Enum.PartType.Cylinder,
 	Size = Vector3.new(16, 2.8, 2.8),
 	CFrame = CFrame.new(340, 22, 0) * CFrame.Angles(0, 0, math.rad(96)),
-	Color = Color3.fromRGB(178, 164, 104),
+	Color = Color3.fromRGB(196, 182, 114),
 	Material = Enum.Material.Wood,
 	CanCollide = false,
 	Parent = bossModel,
@@ -250,14 +339,14 @@ local bossNeck = makePart({
 
 local bossMask = makePart({
 	Name = "DemonMask",
-	Size = Vector3.new(6.5, 8, 3.2),
+	Size = Vector3.new(3.2, 8, 6.5),
 	Position = Vector3.new(337, 29, 0),
-	Color = Color3.fromRGB(246, 240, 248),
+	Color = Color3.fromRGB(248, 242, 252),
 	Material = Enum.Material.SmoothPlastic,
 	CanCollide = false,
 	Parent = bossModel,
 })
-createMaskBillboard(bossMask, "▼▽▼")
+attachMaskFeatures(bossMask, 1.5, -1.65)
 
 local bossArms = {}
 for i = 1, 4 do
@@ -266,8 +355,8 @@ for i = 1, 4 do
 	local arm = makePart({
 		Name = "ShadowClaw_" .. i,
 		Size = Vector3.new(11, 1.8, 1.8),
-		CFrame = CFrame.new(342, 9 + high, side * 9) * CFrame.Angles(0, side * 0.5, 0.3),
-		Color = Color3.fromRGB(22, 10, 38),
+		CFrame = CFrame.new(340, 9 + high, side * 9) * CFrame.Angles(0, side * 0.5, 0.3),
+		Color = Color3.fromRGB(182, 74, 255),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
 		Parent = bossModel,
@@ -303,14 +392,14 @@ local function spawnMimic(xPos, zPos)
 
 	local mask = makePart({
 		Name = "VoidMask",
-		Size = Vector3.new(2.8, 3.2, 1.2),
+		Size = Vector3.new(1.2, 3.2, 2.8),
 		Position = Vector3.new(xPos, 7.2, zPos),
-		Color = Color3.fromRGB(246, 240, 248),
+		Color = Color3.fromRGB(248, 242, 252),
 		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		Parent = mModel,
 	})
-	createMaskBillboard(mask, "•‿•")
+	attachMaskFeatures(mask, 0.72, -0.65)
 
 	table.insert(mimics, {
 		Model = mModel,
@@ -370,6 +459,9 @@ local function damageBoss(dmg, poiseGain, attacker)
 		climaxPortal.Transparency = 0.2
 		bossBody.Transparency = 0.85
 		bossMask.Transparency = 0.85
+		for _, c in ipairs(bossMask:GetChildren()) do
+			if c:IsA("BasePart") then c.Transparency = 0.85 end
+		end
 		bossNeck.Transparency = 0.85
 		for _, arm in ipairs(bossArms) do
 			arm.Transparency = 0.85
@@ -386,6 +478,9 @@ local function damageBoss(dmg, poiseGain, attacker)
 			bossState.StaggerTimer = 0
 			bossBody.Transparency = 0
 			bossMask.Transparency = 0
+			for _, c in ipairs(bossMask:GetChildren()) do
+				if c:IsA("BasePart") then c.Transparency = 0 end
+			end
 			bossNeck.Transparency = 0
 			for _, arm in ipairs(bossArms) do
 				arm.Transparency = 0
@@ -543,7 +638,7 @@ RunService.Heartbeat:Connect(function(dt)
 			local neckH = 2 + m.NeckExt * 11
 			m.Neck.Size = Vector3.new(neckH, 1.1, 1.1)
 			m.Neck.CFrame = CFrame.new(m.Body.Position + Vector3.new(0, 2 + neckH * 0.5, 0)) * CFrame.Angles(0, 0, math.rad(90))
-			m.Mask.Position = m.Body.Position + Vector3.new(0, 2.5 + neckH, 0)
+			m.Mask.CFrame = CFrame.new(m.Body.Position + Vector3.new(0, 2.5 + neckH, 0))
 
 			if nearestRoot and now >= m.NextShot and nearestDist < 70 then
 				m.NextShot = now + 2.4
@@ -556,7 +651,7 @@ RunService.Heartbeat:Connect(function(dt)
 				local newPos = m.Body.Position + step.Unit * (8 * dt)
 				m.Body.Position = Vector3.new(newPos.X, 3, newPos.Z)
 				m.Neck.Position = Vector3.new(newPos.X, 6, newPos.Z)
-				m.Mask.Position = Vector3.new(newPos.X, 7.2, newPos.Z)
+				m.Mask.CFrame = CFrame.new(newPos.X, 7.2, newPos.Z)
 			end
 		end
 	end
@@ -576,6 +671,11 @@ RunService.Heartbeat:Connect(function(dt)
 			Material = Enum.Material.Neon,
 			CanCollide = true,
 		})
+		local ml = Instance.new("PointLight")
+		ml.Color = Color3.fromRGB(255, 152, 64)
+		ml.Range = 28
+		ml.Brightness = 2
+		ml.Parent = mp
 		table.insert(activeMeteors, { Part = mp, ExpiresAt = now + 8 })
 	end
 
@@ -601,14 +701,14 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 
 	if bossState.Active and not bossState.Defeated then
-		if isFrozenPos(bossBody.Position) then
-			bossState.FrozenTimer = 0.2
-		elseif bossState.StaggerTimer > 0 then
+		if bossState.StaggerTimer > 0 then
 			bossState.StaggerTimer = math.max(0, bossState.StaggerTimer - dt)
-			bossMask.Position = Vector3.new(330, 14, 0)
+			bossMask.CFrame = CFrame.new(330, 14, 0)
+		elseif isFrozenPos(bossBody.Position) then
+			bossState.FrozenTimer = 0.2
 		else
 			local swayZ = math.sin(elapsed * (bossState.Phase == 3 and 2.8 or 1.9)) * 7
-			bossMask.Position = Vector3.new(337, 29 + math.cos(elapsed * 2.2) * 2, swayZ)
+			bossMask.CFrame = CFrame.new(337, 29 + math.cos(elapsed * 2.2) * 2, swayZ)
 			bossState.NextAttack -= dt
 			if bossState.NextAttack <= 0 then
 				bossState.NextAttack = (bossState.Phase == 3) and 1.8 or 2.5
@@ -620,6 +720,24 @@ RunService.Heartbeat:Connect(function(dt)
 					end
 				end
 			end
+		end
+
+		-- Stretch & orient SegmentedBambooNeck dynamically between CloakTorso top & DemonMask
+		local neckStart = bossBody.Position + Vector3.new(0, 7.5, 0)
+		local neckEnd = bossMask.Position
+		local neckVec = neckEnd - neckStart
+		if neckVec.Magnitude > 0.5 then
+			local mid = (neckStart + neckEnd) * 0.5
+			bossNeck.Size = Vector3.new(neckVec.Magnitude, 2.8, 2.8)
+			bossNeck.CFrame = CFrame.lookAt(mid, neckEnd) * CFrame.Angles(0, math.rad(90), 0)
+		end
+
+		-- Subtle menacing claw sway
+		for i, arm in ipairs(bossArms) do
+			local side = (i <= 2) and -1 or 1
+			local high = (i % 2 == 1) and 4 or -1
+			local armWave = math.sin(elapsed * 2.6 + i) * 0.25
+			arm.CFrame = CFrame.new(340, 9 + high + math.cos(elapsed * 2 + i) * 0.8, side * 9) * CFrame.Angles(0, side * 0.5 + armWave, 0.3)
 		end
 	end
 
@@ -658,9 +776,18 @@ RunService.Heartbeat:Connect(function(dt)
 					if r and hum and (orb.Part.Position - r.Position).Magnitude <= 9.5 then
 						local ps = getOrInitPlayerState(pl)
 						if now <= ps.ShieldUntil then
-							-- Omni-Reflect back!
+							-- Omni-Reflect back toward nearest active VoidMimic within 80 studs, else Hollow Stalker Boss!
+							local targetPos = bossBody.Position
+							local bestDist = 80
+							for _, m in ipairs(mimics) do
+								local md = (m.Body.Position - orb.Part.Position).Magnitude
+								if md < bestDist then
+									bestDist = md
+									targetPos = m.Body.Position
+								end
+							end
 							orb.FromPlayer = true
-							orb.Velocity = (bossBody.Position - orb.Part.Position).Unit * 92
+							orb.Velocity = (targetPos - orb.Part.Position).Unit * 92
 							orb.Damage = 75
 							orb.Part.Color = Color3.fromRGB(140, 248, 255)
 							ps.Supernova = math.min(100, ps.Supernova + 15)
