@@ -23,11 +23,14 @@ Multi-page CRT sci-fi terminal experience & fixed-`60 Hz` dark-anime 2D action g
 - **Chrono-Stasis Dome (`E`)**: Freezes meteors & stacks poised **Chrono-Spears** on frozen foes
 - **Overdrive (`F`) & Blade Clash (`LMB` / `Q`)**: Kael Supernova Beam / Vex Crimson Eclipse Nova; win Phase 2/3 **Anime Blade Clashes** against the 4-armed Hollow Stalker to fill Boss Poise and trigger `4.5s` Staggers!
 
-- **Pause / Resume (`ESC` / `P` / `[⏸]`)**: Pauses gameplay, stops CrazyGames `gameplayStart()` telemetry, and provides quick retry or hub links
-- **CrazyGames SDK v3 Integration**: Automatic `init()`, `loadingStart/Stop`, `gameplayStart/Stop`, `happytime()`, `midgame` retry ads, and `rewarded` ads (**Watch Ad: Revive + 100% Overdrive** & **2x Shards (+15)**) with background-tab audio suspension
+- **Phone & Tablet Touch Support**: Responsive Portrait & Landscape touch layout (`◀ / ▶` move pad, `JUMP`, `SHIELD`, `DODGE`, `STASIS`, `NOVA`, `PLUNGE`, `⚔ SABER` with smart auto-aim; `?touch=1` to preview on desktop)
+- **Pause / Resume (`ESC` / `P` / `[⏸]`)**: Pauses gameplay, stops `gameplayStart()` telemetry, and provides quick retry or hub links
+- **CrazyGames SDK v3 & Poki SDK v2 Integration**: Automatic `init()`, loading complete, `gameplayStart/Stop`, `happytime()`, `midgame`/`commercialBreak` retry ads, and `rewarded` ads (**Watch Ad: Revive + 100% Overdrive** & **2x Shards (+15)**) with background-tab audio suspension
 
 ## Commands
 
 - Development server: `npm run dev`
 - Type-check & multi-page production build: `npm run build`
-- Package CrazyGames submission zip (`crazygames-build.zip`): `npm run zip:crazygames`
+- CrazyGames flat unpacked build (`dist-cg-upload/`): `npm run build:cg-flat`
+- Package CrazyGames zip (`crazygames-build.zip`): `npm run zip:crazygames`
+- Package Poki zip (`poki-build.zip`): `npm run zip:poki`

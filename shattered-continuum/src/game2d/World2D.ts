@@ -67,19 +67,23 @@ export class World2D {
     bossDefeated: boolean,
     gravitySurge: boolean,
     viewW = this.logicalWidth,
-    viewH = this.logicalHeight
+    viewH = this.logicalHeight,
+    camY = 0
   ): void {
     const w = viewW;
     const h = viewH;
+    const skyTop = Math.min(0, camY - 24);
+    const skyBottom = Math.max(720, camY + h);
+    const skySpanH = skyBottom - skyTop;
 
     // 1. Pre-baked offscreen Astraea-9 painted comic-universe background plate
-    RenderCache2D.drawAstraeaSkyBackdrop(ctx, camX, this.worldWidth, w, h);
+    RenderCache2D.drawAstraeaSkyBackdrop(ctx, camX, this.worldWidth, w, h, camY);
 
     // Subtle atmospheric storm lightning flicker
     const flash = Math.pow(Math.max(0, Math.sin(elapsed * 1.7) * Math.sin(elapsed * 5.3)), 12);
     if (flash > 0.05) {
       ctx.fillStyle = `rgba(182, 108, 255, ${flash * 0.14})`;
-      ctx.fillRect(0, 0, w, h);
+      ctx.fillRect(0, skyTop, w, skySpanH);
     }
 
     for (const s of this.stars) {
@@ -95,11 +99,11 @@ export class World2D {
     const dormWallRight = 475 - camX;
     if (dormWallRight > 0) {
       ctx.fillStyle = '#090d1a';
-      ctx.fillRect(0, 0, Math.min(w, dormWallRight), this.groundY);
+      ctx.fillRect(0, skyTop, Math.min(w, dormWallRight), this.groundY - skyTop);
       ctx.strokeStyle = 'rgba(142, 232, 255, 0.25)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(dormWallRight, 0);
+      ctx.moveTo(dormWallRight, skyTop);
       ctx.lineTo(dormWallRight - 14, 180);
       ctx.lineTo(dormWallRight + 8, 370);
       ctx.lineTo(dormWallRight, this.groundY);
@@ -121,7 +125,7 @@ export class World2D {
       ctx.lineWidth = 2;
       for (let i = 0; i < 16; i++) {
         const sx = (i * 93 + elapsed * 45) % w;
-        const sy = h - ((elapsed * 240 + i * 71) % h);
+        const sy = skyBottom - ((elapsed * 240 + i * 71) % skySpanH);
         ctx.beginPath();
         ctx.moveTo(sx, sy);
         ctx.lineTo(sx - 18, sy - 58);
@@ -136,7 +140,7 @@ export class World2D {
       const alpha = bossDefeated ? 0.5 : 0.34;
       RenderCache2D.drawGlow(ctx, bossDefeated ? 'cyan' : 'gold', coreScreenX, 320, 120, alpha);
       ctx.fillStyle = bossDefeated ? 'rgba(110, 235, 255, 0.24)' : 'rgba(255, 215, 105, 0.22)';
-      ctx.fillRect(coreScreenX - 24, 0, 48, this.groundY);
+      ctx.fillRect(coreScreenX - 24, skyTop, 48, this.groundY - skyTop);
     }
   }
 
@@ -153,7 +157,7 @@ export class World2D {
     viewH = this.logicalHeight
   ): void {
     // 1. Static Dorm Floor + Illustrated Comic Stone Cliff Slabs & Faceted Ledges
-    const groundFillH = Math.max(160, viewH - this.groundY + 60);
+    const groundFillH = Math.max(220, viewH - this.groundY + 90);
     const stoneTile = RenderCache2D.getComicStoneTileCanvas();
     for (const p of this.platforms) {
       const sx = p.x - camX;

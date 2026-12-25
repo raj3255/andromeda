@@ -3,6 +3,10 @@ node_modules/
 **/node_modules/
 dist/
 **/dist/
+dist-poki/
+**/dist-poki/
+dist-cg-upload/
+**/dist-cg-upload/
 *.tsbuildinfo
 
 # Logs & environment files

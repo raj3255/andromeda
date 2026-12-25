@@ -8,7 +8,6 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Mono:wght@400;700&display=swap" />
-    <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js" defer></script>
     <link rel="stylesheet" href="/src/theme/terminal.css" />
   </head>
   <body class="theme-astraea crt-on play-mode">
@@ -159,7 +158,7 @@
       </div>
 
       <div id="mobile-controls" class="hidden">
-        <div class="m-move">
+        <div class="m-move" id="m-move-pad">
           <button type="button" tabindex="-1" id="m-left" class="m-btn">◀</button>
           <button type="button" tabindex="-1" id="m-right" class="m-btn">▶</button>
         </div>
@@ -167,9 +166,10 @@
           <button type="button" tabindex="-1" class="m-btn m-act" data-action="jump">JUMP</button>
           <button type="button" tabindex="-1" class="m-btn m-act" data-action="shield">SHIELD</button>
           <button type="button" tabindex="-1" class="m-btn m-act" data-action="dash">DODGE</button>
-          <button type="button" tabindex="-1" class="m-btn m-act" data-action="swap">SWAP</button>
-          <button type="button" tabindex="-1" class="m-btn m-act" data-action="freeze">E</button>
-          <button type="button" tabindex="-1" class="m-btn m-act" data-action="fire">SWORD</button>
+          <button type="button" tabindex="-1" class="m-btn m-act" data-action="freeze">STASIS</button>
+          <button type="button" tabindex="-1" class="m-btn m-act" id="m-btn-nova" data-action="nova">NOVA</button>
+          <button type="button" tabindex="-1" class="m-btn m-act" data-action="plunge">PLUNGE</button>
+          <button type="button" tabindex="-1" class="m-btn m-act m-fire-primary" id="m-btn-fire" data-action="fire">⚔ SABER</button>
         </div>
       </div>
     </section>

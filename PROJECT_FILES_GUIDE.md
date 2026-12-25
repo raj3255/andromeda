@@ -9,16 +9,26 @@ andromeda/
 ├── .gitignore                   # Excludes node_modules/, dist/, logs & OS metadata
 ├── README.md                    # GitHub repository overview & quick-start guide
 ├── PROJECT_FILES_GUIDE.md       # Workspace guide documenting every folder and file
+├── portal-assets/               # CrazyGames & Poki store cover art (`cover-1920x1080.png`, `cover-800x800.png`, `cover-800x1200.png`)
+├── roblox-shattered-continuum/  # Playable 3D Roblox Studio `.rbxlx` place, Luau server/client + touch scripts & Open Cloud uploader
+│   ├── ShatteredContinuum.rbxlx # Ready-to-open & publish Roblox Studio place file
+│   ├── build-rbxlx.mjs          # Generates ShatteredContinuum.rbxlx from Luau sources
+│   ├── publish-open-cloud.ps1   # Roblox Open Cloud Place Publishing API uploader
+│   └── src/
+│       ├── ServerMain.server.luau   # 3D Astraea-9 cliffs, sky, Mimics, Stalker Boss, Stasis & Omni-Reflect loop
+│       └── ClientCombat.client.luau # Dark-anime HUD, Kary follower & Mobile ContextActionService touch buttons
 ├── reference-media/             # Original reference .jpg/.mp4 media + hollow_stalker_villain_ref.jpg + kael_shield_comic_ref.jpg + astraea_comic_scene_ref.jpg
 └── shattered-continuum/         # Multi-page Vite + TypeScript CRT Terminal & 2D Game
     ├── README.md                # Multi-page tour guide, controls & run/build commands
-    ├── package.json             # TypeScript & Vite dependencies
+    ├── package.json             # Build scripts (`build:cg-flat`, `zip:crazygames`, `zip:poki`)
     ├── tsconfig.json            # Strict TypeScript compiler config
-    ├── vite.config.ts           # Multi-page Rollup build config (6 HTML entrypoints)
-    ├── index.html               # 00 HUB — Fast terminal boot + 5 Visual Tour cards (live Omen & Finale feeds)
+    ├── vite.config.ts           # Multi-page Rollup build + VITE_PORTAL SDK injector (CrazyGames / Poki)
+    ├── scripts/
+    │   └── build-flat-cg.mjs    # Produces flat `dist-cg-upload/` for CrazyGames drag-and-drop upload
+    ├── index.html               # 00 HUB — Fast terminal boot + 1-click Play CTA + 5 Visual Tour cards
     ├── omen.html                # 01 OMEN — Midnight Dorm fracture video/still tour
     ├── anchor.html              # 02 ANCHOR — Kary star-map & interactive Beacon Frequency sync
-    ├── play.html                # 03 ASTRAEA-9 — Zero-modal desktop playable 60Hz 2D game with In-World Video Rifts, Dual-Hero Swap (Kael & Vex), Boss & Endless Waves
+    ├── play.html                # 03 ASTRAEA-9 — Zero-modal playable 60Hz 2D game (Desktop + Mobile Touch) with In-World Video Rifts, Dual-Hero Swap, Boss & Endless Waves
     ├── vespera.html             # 04 NEO-VESPERA — Multi-Reality Breach video, Web of Realities Radar & Upgrades
     ├── dossiers.html            # 05 DOSSIERS — 6 Character & Threat ASCII data sheets
     ├── public/
@@ -32,7 +42,7 @@ andromeda/
     │       └── astraea-comic-bg.jpg # Painted 16:9 dark-anime cosmic backdrop for play.html
     └── src/
         ├── sdk/
-        │   └── CrazyGamesSDK.ts # Async CrazyGames SDK v3 bridge (lifecycle, midgame/rewarded ads, data fallback, ?qa=1 telemetry)
+        │   └── CrazyGamesSDK.ts # Unified portal SDK bridge (CrazyGames SDK v3 + Poki SDK v2, ads, data fallback, ?qa=1 telemetry)
         ├── engine/
         │   └── RenderCache2D.ts # Pre-baked glow stamps, hex dome, comic sky backdrop/cliff tile & glass bubble shield caches
         ├── levels/
@@ -55,10 +65,10 @@ andromeda/
         └── game2d/
             ├── Entities2D.ts    # HeroId, EnemyArchetype, Player (Shield/Plunge/PhantomEdge), FloorEruption, 3-Phase Boss types
             ├── DiegeticRift2D.ts# Offscreen 24fps crystal-masked video rift compositor (auto-pauses offscreen)
-            ├── World2D.ts       # Desktop widescreen Astraea-9 cliffs, Dorm 4B threshold, geysers, checkpoints & painted backdrop
+            ├── World2D.ts       # Responsive portrait/landscape Astraea-9 cliffs, Dorm 4B threshold, geysers, checkpoints & painted backdrop
             ├── AnimeSprites2D.ts# Kael (Astral Knight + Greatsaber + Bubble Shield), Vex, Kary, Void Villains & 4-Armed Boss
             ├── RiftBreachSequence.ts # Standalone 2D breach reference renderer
-            └── ArenaGame2D.ts   # Desktop 60Hz combat engine: Greatsaber, Plunge, Omni-Reflect Shield, Blade Clash & Endless Waves
+            └── ArenaGame2D.ts   # Desktop + Mobile 60Hz combat engine: Touch auto-aim, Greatsaber, Plunge, Omni-Reflect Shield, Blade Clash & Endless Waves
 ```
 
 ## Quick Start

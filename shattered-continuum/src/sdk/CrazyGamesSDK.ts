@@ -1,4 +1,4 @@
-export type CrazyGamesEnv = 'crazygames' | 'local' | 'disabled' | 'qa-mock';
+export type CrazyGamesEnv = 'crazygames' | 'local' | 'poki' | 'disabled' | 'qa-mock';
 
 interface CrazyGamesAdCallbacks {
   adStarted?: () => void;
@@ -25,11 +25,22 @@ interface RawCrazyGamesSDK {
   };
 }
 
+interface RawPokiSDK {
+  init: () => Promise<void>;
+  gameLoadingFinished: () => void;
+  gameplayStart: () => void;
+  gameplayStop: () => void;
+  commercialBreak: (onStart?: () => void) => Promise<void>;
+  rewardedBreak: (onStart?: () => void) => Promise<boolean>;
+  happyTime?: (intensity?: number) => void;
+}
+
 declare global {
   interface Window {
     CrazyGames?: {
       SDK?: RawCrazyGamesSDK;
     };
+    PokiSDK?: RawPokiSDK;
   }
 }
 
@@ -45,7 +56,7 @@ export interface QaSnapshot {
 
 type PauseListener = (paused: boolean) => void;
 
-class CrazyGamesSDKWrapper {
+class PortalSDKBridge {
   private env: CrazyGamesEnv = 'disabled';
   private ready = false;
   private initPromise: Promise<void> | null = null;
@@ -68,9 +79,14 @@ class CrazyGamesSDKWrapper {
   private pauseListeners = new Set<PauseListener>();
   private visibilityBound = false;
 
-  private getRawSdk(): RawCrazyGamesSDK | null {
+  private getCrazySdk(): RawCrazyGamesSDK | null {
     if (typeof window === 'undefined') return null;
     return window.CrazyGames?.SDK ?? null;
+  }
+
+  private getPokiSdk(): RawPokiSDK | null {
+    if (typeof window === 'undefined') return null;
+    return window.PokiSDK ?? null;
   }
 
   private bindVisibility(): void {
@@ -96,18 +112,21 @@ class CrazyGamesSDKWrapper {
   }
 
   private flushLifecycle(): void {
-    const raw = this.ready ? this.getRawSdk() : null;
-    if (raw) {
-      if (this.loadingStarted && !this.loadingStartFlushed) {
+    if (this.env === 'poki') {
+      const poki = this.getPokiSdk();
+      if (poki && this.loadingStopped && !this.loadingStopFlushed) {
         this.loadingStartFlushed = true;
+        this.loadingStopFlushed = true;
         try {
-          raw.game.loadingStart();
+          poki.gameLoadingFinished();
         } catch {
-          // Ignore SDK host errors
+          // Ignore Poki host errors
         }
       }
-      if (this.loadingStopped && !this.loadingStopFlushed) {
-        if (!this.loadingStartFlushed) {
+    } else if (this.ready) {
+      const raw = this.getCrazySdk();
+      if (raw) {
+        if (this.loadingStarted && !this.loadingStartFlushed) {
           this.loadingStartFlushed = true;
           try {
             raw.game.loadingStart();
@@ -115,11 +134,21 @@ class CrazyGamesSDKWrapper {
             // Ignore SDK host errors
           }
         }
-        this.loadingStopFlushed = true;
-        try {
-          raw.game.loadingStop();
-        } catch {
-          // Ignore SDK host errors
+        if (this.loadingStopped && !this.loadingStopFlushed) {
+          if (!this.loadingStartFlushed) {
+            this.loadingStartFlushed = true;
+            try {
+              raw.game.loadingStart();
+            } catch {
+              // Ignore SDK host errors
+            }
+          }
+          this.loadingStopFlushed = true;
+          try {
+            raw.game.loadingStop();
+          } catch {
+            // Ignore SDK host errors
+          }
         }
       }
     }
@@ -132,9 +161,17 @@ class CrazyGamesSDKWrapper {
   private emitGameplayStart(): void {
     if (this.gameplayActive) return;
     this.gameplayActive = true;
+    if (this.env === 'poki') {
+      try {
+        this.getPokiSdk()?.gameplayStart();
+      } catch {
+        // Ignore Poki host errors
+      }
+      return;
+    }
     if (this.ready) {
       try {
-        this.getRawSdk()?.game.gameplayStart();
+        this.getCrazySdk()?.game.gameplayStart();
       } catch {
         // Ignore SDK host errors
       }
@@ -144,9 +181,17 @@ class CrazyGamesSDKWrapper {
   private emitGameplayStop(): void {
     if (!this.gameplayActive) return;
     this.gameplayActive = false;
+    if (this.env === 'poki') {
+      try {
+        this.getPokiSdk()?.gameplayStop();
+      } catch {
+        // Ignore Poki host errors
+      }
+      return;
+    }
     if (this.ready) {
       try {
-        this.getRawSdk()?.game.gameplayStop();
+        this.getCrazySdk()?.game.gameplayStop();
       } catch {
         // Ignore SDK host errors
       }
@@ -164,7 +209,22 @@ class CrazyGamesSDKWrapper {
     }
 
     this.initPromise = (async () => {
-      const raw = this.getRawSdk();
+      const poki = this.getPokiSdk();
+      if (poki) {
+        try {
+          await poki.init();
+          this.env = 'poki';
+          this.ready = true;
+        } catch {
+          // Poki requires gameLoadingFinished even when ad blockers block ads
+          this.env = allowQaMock ? 'qa-mock' : 'poki';
+          this.ready = !allowQaMock;
+        }
+        this.flushLifecycle();
+        return;
+      }
+
+      const raw = this.getCrazySdk();
       if (!raw) {
         this.env = allowQaMock ? 'qa-mock' : 'disabled';
         this.ready = false;
@@ -194,10 +254,10 @@ class CrazyGamesSDKWrapper {
   public markLoadingStart(): void {
     if (this.loadingStarted) return;
     this.loadingStarted = true;
-    if (this.ready && !this.loadingStartFlushed) {
+    if (this.env !== 'poki' && this.ready && !this.loadingStartFlushed) {
       this.loadingStartFlushed = true;
       try {
-        this.getRawSdk()?.game.loadingStart();
+        this.getCrazySdk()?.game.loadingStart();
       } catch {
         // Ignore SDK host errors
       }
@@ -207,7 +267,7 @@ class CrazyGamesSDKWrapper {
   public markLoadingStop(): void {
     if (this.loadingStopped) return;
     this.loadingStopped = true;
-    if (this.ready && !this.loadingStopFlushed) {
+    if ((this.ready || this.env === 'poki') && !this.loadingStopFlushed) {
       this.flushLifecycle();
     }
   }
@@ -225,9 +285,17 @@ class CrazyGamesSDKWrapper {
 
   public happytime(): void {
     this.happytimeCount++;
+    if (this.env === 'poki') {
+      try {
+        this.getPokiSdk()?.happyTime?.(0.75);
+      } catch {
+        // Ignore Poki host errors
+      }
+      return;
+    }
     if (!this.ready) return;
     try {
-      this.getRawSdk()?.game.happytime();
+      this.getCrazySdk()?.game.happytime();
     } catch {
       // Ignore SDK host errors
     }
@@ -258,10 +326,25 @@ class CrazyGamesSDKWrapper {
       onComplete();
     };
 
+    if (this.env === 'poki') {
+      const poki = this.getPokiSdk();
+      if (poki && this.ready) {
+        safetyTimer = window.setTimeout(finish, 6000);
+        try {
+          void poki.commercialBreak(() => this.notifyExternalPause()).then(finish, finish);
+        } catch {
+          finish();
+        }
+      } else {
+        finish();
+      }
+      return;
+    }
+
     if (this.ready) {
       safetyTimer = window.setTimeout(finish, 6000);
       try {
-        this.getRawSdk()?.ad.requestAd('midgame', {
+        this.getCrazySdk()?.ad.requestAd('midgame', {
           adStarted: () => {
             this.notifyExternalPause();
           },
@@ -304,10 +387,30 @@ class CrazyGamesSDKWrapper {
       }
     };
 
+    if (this.env === 'poki') {
+      const poki = this.getPokiSdk();
+      if (poki && this.ready) {
+        safetyTimer = window.setTimeout(() => finish(false), 6000);
+        try {
+          void poki
+            .rewardedBreak(() => this.notifyExternalPause())
+            .then(
+              (ok) => finish(Boolean(ok)),
+              () => finish(false)
+            );
+        } catch {
+          finish(false);
+        }
+      } else {
+        finish(false);
+      }
+      return;
+    }
+
     if (this.ready) {
       safetyTimer = window.setTimeout(() => finish(false), 6000);
       try {
-        this.getRawSdk()?.ad.requestAd('rewarded', {
+        this.getCrazySdk()?.ad.requestAd('rewarded', {
           adStarted: () => {
             this.notifyExternalPause();
           },
@@ -332,9 +435,9 @@ class CrazyGamesSDKWrapper {
     if (this.memoryData.has(key)) {
       return this.memoryData.get(key) ?? null;
     }
-    if (this.ready) {
+    if (this.ready && (this.env === 'crazygames' || this.env === 'local')) {
       try {
-        const v = this.getRawSdk()?.data.getItem(key);
+        const v = this.getCrazySdk()?.data.getItem(key);
         if (typeof v === 'string') {
           this.memoryData.set(key, v);
           return v;
@@ -357,9 +460,9 @@ class CrazyGamesSDKWrapper {
 
   public setDataItem(key: string, value: string): void {
     this.memoryData.set(key, value);
-    if (this.ready) {
+    if (this.ready && (this.env === 'crazygames' || this.env === 'local')) {
       try {
-        this.getRawSdk()?.data.setItem(key, value);
+        this.getCrazySdk()?.data.setItem(key, value);
       } catch {
         // Ignore SDK data sync failures
       }
@@ -384,4 +487,4 @@ class CrazyGamesSDKWrapper {
   }
 }
 
-export const CrazyGamesSDK = new CrazyGamesSDKWrapper();
+export const CrazyGamesSDK = new PortalSDKBridge();

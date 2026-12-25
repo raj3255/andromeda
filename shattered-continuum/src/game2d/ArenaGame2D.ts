@@ -150,6 +150,11 @@ export class ArenaGame2D {
   private renderOffsetY = 0;
   private renderDpr = 1;
   private fireHeld = false;
+  private mobileMoveX = 0;
+  private touchMovePointerId: number | null = null;
+  private touchActive = false;
+  private touchLatched = false;
+  private touchAimActive = false;
 
   private commsLines: string[] = [];
   private lastHud = {
@@ -200,6 +205,9 @@ export class ArenaGame2D {
   private elSlotFreeze = document.getElementById('slot-freeze')!;
   private elSlotChirp = document.getElementById('slot-chirp');
   private elSlotNova = document.getElementById('slot-nova')!;
+  private elMobile = document.getElementById('mobile-controls');
+  private elMobileNova = document.getElementById('m-btn-nova') as HTMLButtonElement | null;
+  private elMobileFire = document.getElementById('m-btn-fire') as HTMLButtonElement | null;
 
   constructor(canvas: HTMLCanvasElement, sfx: SoundFX, callbacks: ArenaCallbacks) {
     this.canvas = canvas;
@@ -214,12 +222,83 @@ export class ArenaGame2D {
     this.syncViewportMetrics();
     this.resetWorldState('dorm');
     this.bindInput();
+    this.syncTouchMode();
+  }
+
+  private syncTouchMode(forceTouch = false): void {
+    if (forceTouch) this.touchLatched = true;
+    const paramsTouch =
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('touch') === '1';
+    const coarse =
+      typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+    const narrowOrTabletTouch =
+      typeof window !== 'undefined' &&
+      ((typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && window.innerWidth <= 1024) ||
+        window.innerWidth <= 600);
+
+    const enabled = this.touchLatched || paramsTouch || coarse || narrowOrTabletTouch;
+    this.touchActive = enabled;
+    if (enabled) this.touchAimActive = true;
+    this.elMobile?.classList.toggle('hidden', !enabled);
+    document.body.classList.toggle('touch-ui', enabled);
+  }
+
+  private applyTouchAutoAim(): void {
+    let targetX: number | null = null;
+    let targetY = this.player.y - 68;
+    let bestDist = 680;
+
+    for (const m of this.mimics) {
+      const my = m.y - 68;
+      const d = Math.hypot(m.x - this.player.x, my - (this.player.y - 76));
+      if (d < bestDist) {
+        bestDist = d;
+        targetX = m.x;
+        targetY = my;
+      }
+    }
+
+    if (targetX === null && this.boss.active && !this.boss.defeated) {
+      const bx = this.boss.staggerTimer > 0 ? this.boss.x + this.boss.maskOffsetX : this.boss.x;
+      const by = this.boss.staggerTimer > 0 ? this.boss.y + this.boss.maskOffsetY : this.boss.y - 95;
+      if (Math.hypot(bx - this.player.x, by - (this.player.y - 76)) < 760) {
+        targetX = bx;
+        targetY = by;
+      }
+    }
+
+    if (targetX === null) {
+      let bestCrystalDist = 460;
+      for (const c of this.crystals) {
+        const cy = c.y - 24;
+        const d = Math.hypot(c.x - this.player.x, cy - (this.player.y - 76));
+        if (d < bestCrystalDist) {
+          bestCrystalDist = d;
+          targetX = c.x;
+          targetY = cy;
+        }
+      }
+    }
+
+    if (targetX !== null) {
+      this.player.aimAngle = Math.atan2(targetY - (this.player.y - 76), targetX - this.player.x);
+      if (this.fireHeld) {
+        this.player.facing = targetX >= this.player.x ? 1 : -1;
+      }
+    } else {
+      this.player.aimAngle = this.player.facing >= 0 ? 0 : Math.PI;
+    }
   }
 
   private clearHeldInputs(): void {
     this.keys.clear();
     this.fireHeld = false;
     this.shieldHeld = false;
+    this.mobileMoveX = 0;
+    this.touchMovePointerId = null;
+    document.getElementById('m-left')?.classList.remove('active-dir');
+    document.getElementById('m-right')?.classList.remove('active-dir');
   }
 
   private bindInput(): void {
@@ -232,18 +311,38 @@ export class ArenaGame2D {
       this.mouseLogicalY = (py - this.renderOffsetY) / this.renderScale;
     };
 
-    window.addEventListener('resize', () => this.syncViewportMetrics());
+    window.addEventListener('resize', () => {
+      this.syncViewportMetrics();
+      this.syncTouchMode();
+    });
     window.addEventListener('blur', () => this.clearHeldInputs());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.clearHeldInputs();
     });
 
-    window.addEventListener('mousemove', (e) => updateMouse(e.clientX, e.clientY));
+    window.addEventListener('mousemove', (e) => {
+      if (!this.touchActive) this.touchAimActive = false;
+      updateMouse(e.clientX, e.clientY);
+    });
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') {
+        this.syncTouchMode(true);
+        updateMouse(e.clientX, e.clientY);
+      }
+    });
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') {
+        updateMouse(e.clientX, e.clientY);
+      }
+    });
     this.canvas.addEventListener('mousedown', (e) => {
       if (!this.active || this.paused) return;
+      const mouseCompat = (e as MouseEvent & { sourceCapabilities?: { firesTouchEvents?: boolean } }).sourceCapabilities?.firesTouchEvents;
+      if (this.touchActive && mouseCompat) return;
       updateMouse(e.clientX, e.clientY);
       this.sfx.unlock();
       if (e.button === 0) {
+        this.touchAimActive = false;
         this.fireHeld = true;
         const mouseWorldX = this.mouseLogicalX + this.camX;
         this.player.aimAngle = Math.atan2(
@@ -321,6 +420,98 @@ export class ArenaGame2D {
         this.shieldHeld = false;
       }
     });
+
+    const movePad = document.getElementById('m-move-pad');
+    const leftBtn = document.getElementById('m-left');
+    const rightBtn = document.getElementById('m-right');
+    const setPadAxis = (clientX: number) => {
+      if (!movePad) return;
+      const r = movePad.getBoundingClientRect();
+      const axis = clientX < r.left + r.width * 0.5 ? -1 : 1;
+      this.mobileMoveX = axis;
+      leftBtn?.classList.toggle('active-dir', axis < 0);
+      rightBtn?.classList.toggle('active-dir', axis > 0);
+    };
+    const clearPadAxis = (pid?: number) => {
+      if (pid !== undefined && this.touchMovePointerId !== null && pid !== this.touchMovePointerId) return;
+      this.touchMovePointerId = null;
+      this.mobileMoveX = 0;
+      leftBtn?.classList.remove('active-dir');
+      rightBtn?.classList.remove('active-dir');
+    };
+    movePad?.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.syncTouchMode(e.pointerType === 'touch');
+      this.sfx.unlock();
+      this.touchMovePointerId = e.pointerId;
+      try {
+        movePad.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if synthetic event has no active pointer
+      }
+      setPadAxis(e.clientX);
+    });
+    movePad?.addEventListener('pointermove', (e) => {
+      if (this.touchMovePointerId !== e.pointerId) return;
+      e.preventDefault();
+      setPadAxis(e.clientX);
+    });
+    movePad?.addEventListener('pointerup', (e) => clearPadAxis(e.pointerId));
+    movePad?.addEventListener('pointercancel', (e) => clearPadAxis(e.pointerId));
+    movePad?.addEventListener('lostpointercapture', () => clearPadAxis());
+
+    this.elMobile?.querySelectorAll<HTMLButtonElement>('.m-act').forEach((btn) => {
+      const act = btn.dataset.action;
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.syncTouchMode(e.pointerType === 'touch');
+        this.sfx.unlock();
+        if (!this.active || this.paused) return;
+        if (act === 'jump') {
+          this.player.jumpBufferTimer = 0.14;
+          this.player.jumpHeld = true;
+        } else if (act === 'shield') {
+          this.activateShieldOrParry();
+          this.shieldHeld = true;
+        } else if (act === 'dash') {
+          this.triggerDash();
+        } else if (act === 'freeze') {
+          this.castTimeFreeze();
+        } else if (act === 'nova') {
+          this.castSupernovaStrike();
+        } else if (act === 'plunge') {
+          if (!this.player.grounded && !this.player.plungeActive) {
+            this.player.plungeActive = true;
+            this.player.vy = 1150;
+            this.player.fireCooldown = 0.35;
+            this.sfx.playSwordSlash(2);
+            this.addFloatText(this.player.x, this.player.y - 95, 'METEOR PLUNGE!', '#ffd479', 1.15);
+          } else if (this.player.grounded) {
+            this.player.jumpBufferTimer = 0.14;
+            this.player.jumpHeld = true;
+          }
+        } else if (act === 'fire') {
+          this.touchAimActive = true;
+          this.fireHeld = true;
+          this.applyTouchAutoAim();
+          this.tryPrimaryAttack();
+        }
+      });
+
+      const releaseAct = (e: Event) => {
+        e.stopPropagation();
+        if (act === 'fire') this.fireHeld = false;
+        if (act === 'jump') {
+          this.player.jumpHeld = false;
+          if (this.player.vy < -230) this.player.vy *= 0.52;
+        }
+        if (act === 'shield') this.shieldHeld = false;
+      };
+      btn.addEventListener('pointerup', releaseAct);
+      btn.addEventListener('pointercancel', releaseAct);
+    });
   }
 
   private syncViewportMetrics(): void {
@@ -329,9 +520,15 @@ export class ArenaGame2D {
     const vh = Math.max(240, window.innerHeight || 720);
     const aspect = vw / vh;
 
-    // Desktop widescreen framing (supports compact CrazyGames embeds such as 800x450)
-    this.viewH = 720;
-    this.viewW = Math.max(1120, Math.min(1600, Math.round(720 * aspect)));
+    if (aspect >= 1.12) {
+      // Desktop widescreen & mobile landscape framing
+      this.viewH = 720;
+      this.viewW = Math.max(960, Math.min(1680, Math.round(720 * aspect)));
+    } else {
+      // Mobile portrait framing
+      this.viewW = 860;
+      this.viewH = Math.min(1380, Math.round(860 / Math.max(0.42, aspect)));
+    }
 
     const cw = Math.floor(vw * dpr);
     const ch = Math.floor(vh * dpr);
@@ -361,6 +558,7 @@ export class ArenaGame2D {
     }
 
     this.callbacks.onHeroChanged?.(this.player.hero);
+    if (this.elMobileFire) this.elMobileFire.textContent = '⚔ SABER';
     this.callbacks.onRiftProximityChange?.(this.getActiveRiftKind(), this.climaxTriggered);
     this.lastTime = performance.now();
     this.loop(this.lastTime);
@@ -523,6 +721,9 @@ export class ArenaGame2D {
         ? 'HERO #2 VEX // 4-HIT KATANA FLURRY + JET JUMP!'
         : 'HERO #1 KAEL // ASTRAL SABER + PLASMA LANCES!'
     );
+    if (this.elMobileFire) {
+      this.elMobileFire.textContent = nextHero === 'vex' ? '⚔ KATANAS' : '⚔ SABER';
+    }
     this.callbacks.onHeroChanged?.(nextHero);
   }
 
@@ -1703,7 +1904,8 @@ export class ArenaGame2D {
 
     const moveAxis =
       (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) -
-      (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0);
+      (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0) +
+      this.mobileMoveX;
     const clampedMove = Math.max(-1, Math.min(1, moveAxis));
     const maxSpeed = (this.player.hero === 'vex' ? 475 : 445) + this.upgrades.gravityBootsLevel * 40;
 
@@ -1746,11 +1948,15 @@ export class ArenaGame2D {
       if (this.player.afterimages[i].alpha <= 0) this.player.afterimages.splice(i, 1);
     }
 
-    const mouseWorldX = this.mouseLogicalX + this.camX;
-    const mouseWorldY = this.mouseLogicalY + this.camY;
-    this.player.aimAngle = Math.atan2(mouseWorldY - (this.player.y - 76), mouseWorldX - this.player.x);
-    if (this.fireHeld) {
-      this.player.facing = mouseWorldX >= this.player.x ? 1 : -1;
+    if (this.touchActive || this.touchAimActive) {
+      this.applyTouchAutoAim();
+    } else {
+      const mouseWorldX = this.mouseLogicalX + this.camX;
+      const mouseWorldY = this.mouseLogicalY + this.camY;
+      this.player.aimAngle = Math.atan2(mouseWorldY - (this.player.y - 76), mouseWorldX - this.player.x);
+      if (this.fireHeld) {
+        this.player.facing = mouseWorldX >= this.player.x ? 1 : -1;
+      }
     }
 
     if (this.player.jumpBufferTimer > 0 && !this.player.plungeActive) {
@@ -2602,9 +2808,9 @@ export class ArenaGame2D {
       );
     }
 
-    // Background fills dynamic viewW x (viewH + extra camY slack) cleanly!
-    const drawH = Math.max(this.viewH, this.viewH - this.camY + 60);
-    this.world.drawBackground(ctx, this.camX, this.elapsed, this.boss.defeated, this.gravitySurgeTimer > 0, this.viewW, drawH);
+    // Background fills dynamic viewW x viewH across desktop landscape & mobile portrait
+    const drawBottom = Math.max(this.viewH, this.camY + this.viewH + 80);
+    this.world.drawBackground(ctx, this.camX, this.elapsed, this.boss.defeated, this.gravitySurgeTimer > 0, this.viewW, this.viewH, this.camY);
 
     this.diegeticRift.drawDormRift(ctx, this.camX, this.world.groundY, this.elapsed, this.viewW);
     this.diegeticRift.drawClimaxRift(ctx, this.camX, this.world.groundY, this.elapsed, this.viewW);
@@ -2619,7 +2825,7 @@ export class ArenaGame2D {
       this.checkpoints,
       this.crystals,
       this.viewW,
-      drawH
+      drawBottom
     );
 
     if (this.domeActive) this.drawTimeFreezeDome2D(ctx);
@@ -2972,6 +3178,7 @@ export class ArenaGame2D {
     const novaText = novaReady ? 'READY' : `${Math.floor(this.supernovaCharge)}%`;
     if (novaText !== this.lastHud.novaPct) {
       this.lastHud.novaPct = novaText;
+      this.elMobileNova?.classList.toggle('ready', novaReady);
       if (novaReady) {
         this.elSlotNova.classList.add('ready');
         this.elCdNova.classList.remove('active');

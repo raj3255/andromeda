@@ -691,6 +691,13 @@ body.crt-on #main-container {
   font-weight: 700;
 }
 
+body.play-mode {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
 body.play-mode #crt-scanlines {
   display: none;
 }
@@ -716,6 +723,9 @@ body.play-mode #rift-hud-strip {
   z-index: 5;
   display: block;
   cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 #game-hud {
@@ -1156,40 +1166,120 @@ body.play-mode #rift-hud-strip {
   width: min(560px, 100%);
 }
 
-/* Desktop-only gameplay — keep mobile touch overlay permanently hidden */
+/* Phone & Tablet Touch Controls (visible when coarse touch or ?touch=1 is active) */
 #mobile-controls {
-  display: none !important;
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .m-move {
   position: fixed;
-  bottom: 18px;
-  left: 14px;
+  bottom: 12px;
+  left: 10px;
   display: flex;
   gap: 8px;
+  padding: 2px;
   pointer-events: auto;
+  touch-action: none;
 }
 
 .m-acts {
   position: fixed;
-  bottom: 18px;
-  right: 14px;
+  bottom: 12px;
+  right: 10px;
   display: grid;
-  grid-template-columns: repeat(3, 56px);
+  grid-template-columns: repeat(4, 54px);
   gap: 6px;
   pointer-events: auto;
+  touch-action: none;
 }
 
 .m-btn {
-  height: 48px;
+  height: 46px;
   min-width: 52px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--bg-panel);
+  padding: 0 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(142, 232, 255, 0.36);
+  background: rgba(8, 12, 24, 0.86);
   color: var(--fg);
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
+  letter-spacing: 0.03em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48);
+}
+
+.m-btn:active,
+.m-btn.active-dir {
+  background: rgba(92, 236, 255, 0.25);
+  border-color: #8ee8ff;
+  transform: scale(0.96);
+}
+
+.m-btn.m-fire-primary {
+  grid-column: span 2;
+  background: rgba(34, 24, 12, 0.9);
+  border-color: var(--gold);
+  color: var(--gold);
+  font-size: 11px;
+}
+
+.m-btn.ready {
+  border-color: var(--gold);
+  color: #ffe8a3;
+  box-shadow: 0 0 12px rgba(255, 212, 121, 0.35);
+}
+
+body.touch-ui #hud-skills {
+  display: none;
+}
+
+body.touch-ui #hud-bottom {
+  left: 136px;
+  transform: none;
+  bottom: 6px;
+}
+
+body.touch-ui #hud-vitals {
+  width: 192px;
+}
+
+@media (max-height: 520px) {
+  body.touch-ui .hud-vitals-col {
+    gap: 2px;
+  }
+  body.touch-ui .hero-tag-pill {
+    padding: 2px 4px;
+  }
+  body.touch-ui .hero-pill-btn {
+    padding: 1px 6px;
+    font-size: 9px;
+  }
+  body.touch-ui .hero-swap-hint,
+  body.touch-ui #hud-vitals .vitals-sub {
+    display: none;
+  }
+  body.touch-ui #hud-vitals {
+    padding: 4px 7px;
+  }
+  body.touch-ui #hud-vitals .vitals-head {
+    font-size: 9.5px;
+    margin-bottom: 2px !important;
+    margin-top: 2px !important;
+  }
+  body.touch-ui #hud-vitals .bar-track {
+    height: 5px !important;
+  }
 }
 
 @media (max-width: 900px) {
@@ -1318,6 +1408,63 @@ body.play-mode #rift-hud-strip {
   font-size: 9.5px;
   color: #eef4ff;
   pointer-events: auto;
+}
+
+@media (max-width: 640px) {
+  body.play-mode #hud-top-bar {
+    top: 36px;
+    left: 4px;
+    right: 4px;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  body.play-mode #hud-comms {
+    order: 1;
+    flex: 1 1 54%;
+    min-width: 0;
+    max-width: none;
+    padding: 4px 6px;
+  }
+  body.play-mode #hud-comms-text {
+    font-size: 9.5px;
+    line-height: 1.25;
+  }
+  body.play-mode #hud-stats {
+    order: 2;
+    flex: 0 0 138px;
+    min-width: 128px;
+    padding: 4px 6px;
+    font-size: 9.5px;
+  }
+  body.play-mode #hud-center-stack {
+    order: 3;
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  body.touch-ui #hud-bottom {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 118px;
+  }
+  body.touch-ui .m-acts {
+    grid-template-columns: repeat(4, minmax(46px, 54px));
+    gap: 5px;
+    right: 6px;
+    bottom: 8px;
+  }
+  body.touch-ui .m-move {
+    left: 6px;
+    bottom: 8px;
+    gap: 6px;
+  }
+  body.touch-ui .m-btn {
+    height: 44px;
+    min-width: 46px;
+  }
+  #stage {
+    padding: 48px 10px 24px;
+  }
 }
 
 @media (max-width: 560px) {

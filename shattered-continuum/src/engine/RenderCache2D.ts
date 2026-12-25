@@ -439,15 +439,22 @@ class RenderCacheManager {
     camX: number,
     worldWidth: number,
     viewW: number,
-    viewH: number
+    viewH: number,
+    camY = 0
   ): void {
     this.init();
     const buf = this.gradedAstraeaSkyBuffer ?? this.proceduralSkyBuffer;
     if (!buf) return;
+    const skyTop = Math.min(0, camY - 24);
+    const skyBottom = Math.max(720, camY + viewH);
+    const spanH = skyBottom - skyTop;
+    const scaleCover = Math.max((viewW * 1.12) / buf.width, spanH / buf.height);
+    const drawW = buf.width * scaleCover;
+    const drawH = buf.height * scaleCover;
     const t = Math.max(0, Math.min(1, camX / Math.max(1, worldWidth - viewW)));
-    const drawW = viewW * 1.12;
-    const sx = -t * (drawW - viewW);
-    ctx.drawImage(buf, sx, 0, drawW, viewH);
+    const sx = -t * Math.max(0, drawW - viewW);
+    const sy = skyTop - (drawH - spanH) * 0.5;
+    ctx.drawImage(buf, sx, sy, drawW, drawH);
   }
 
   public getDormImage(): HTMLImageElement | null {
