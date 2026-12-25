@@ -23,7 +23,7 @@ local stateSync = Instance.new("RemoteEvent")
 stateSync.Name = "StateSync"
 stateSync.Parent = remotes
 
--- Build Andromeda Cosmic Lighting & Atmosphere
+-- Build or Reuse Andromeda Cosmic Lighting & Atmosphere
 Lighting.ClockTime = 21.5
 Lighting.Brightness = 2.6
 Lighting.Ambient = Color3.fromRGB(76, 66, 118)
@@ -33,25 +33,37 @@ Lighting.FogColor = Color3.fromRGB(22, 16, 44)
 Lighting.FogStart = 240
 Lighting.FogEnd = 920
 
-local atmosphere = Instance.new("Atmosphere")
-atmosphere.Density = 0.22
-atmosphere.Offset = 0.15
-atmosphere.Color = Color3.fromRGB(48, 32, 88)
-atmosphere.Decay = Color3.fromRGB(20, 12, 46)
-atmosphere.Glare = 0.25
-atmosphere.Haze = 1.15
-atmosphere.Parent = Lighting
+local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+if not atmosphere then
+	atmosphere = Instance.new("Atmosphere")
+	atmosphere.Density = 0.22
+	atmosphere.Offset = 0.15
+	atmosphere.Color = Color3.fromRGB(48, 32, 88)
+	atmosphere.Decay = Color3.fromRGB(20, 12, 46)
+	atmosphere.Glare = 0.25
+	atmosphere.Haze = 1.15
+	atmosphere.Parent = Lighting
+end
 
-local bloom = Instance.new("BloomEffect")
-bloom.Intensity = 1.15
-bloom.Size = 28
-bloom.Threshold = 0.95
-bloom.Parent = Lighting
+local bloom = Lighting:FindFirstChildOfClass("BloomEffect")
+if not bloom then
+	bloom = Instance.new("BloomEffect")
+	bloom.Intensity = 1.15
+	bloom.Size = 28
+	bloom.Threshold = 0.95
+	bloom.Parent = Lighting
+end
 
--- World Container
-local worldFolder = Instance.new("Folder")
-worldFolder.Name = "Astraea9World"
-worldFolder.Parent = workspace
+-- World Container (reuse pre-baked Edit-mode Astraea9World when present)
+local worldFolder = workspace:FindFirstChild("Astraea9World")
+local hasBakedWorld = worldFolder ~= nil
+	and worldFolder:FindFirstChild("HollowStalkerBoss") ~= nil
+	and worldFolder:FindFirstChild("NeoVesperaClimaxRift") ~= nil
+if not worldFolder then
+	worldFolder = Instance.new("Folder")
+	worldFolder.Name = "Astraea9World"
+	worldFolder.Parent = workspace
+end
 
 local function makePart(props)
 	local p = Instance.new("Part")
@@ -72,6 +84,10 @@ local function makePart(props)
 	return p
 end
 
+local climaxPortal
+if hasBakedWorld then
+	climaxPortal = worldFolder:FindFirstChild("NeoVesperaClimaxRift")
+else
 -- Sky Landmarks: Black Hole + Accretion Ring + Colliding Molten Moons (framed downrange +X)
 makePart({
 	Name = "AndromedaBlackHole",
@@ -220,7 +236,7 @@ end
 makePart({ Name = "Zone3SpireArena", Size = Vector3.new(150, 18, 86), Position = Vector3.new(315, -9, 0), Color = Color3.fromRGB(38, 32, 56) })
 makePart({ Name = "ArenaRimL", Size = Vector3.new(150, 1.4, 1.4), Position = Vector3.new(315, 0.2, -42.5), Color = Color3.fromRGB(196, 86, 255), Material = Enum.Material.Neon })
 makePart({ Name = "ArenaRimR", Size = Vector3.new(150, 1.4, 1.4), Position = Vector3.new(315, 0.2, 42.5), Color = Color3.fromRGB(196, 86, 255), Material = Enum.Material.Neon })
-local climaxPortal = makePart({
+climaxPortal = makePart({
 	Name = "NeoVesperaClimaxRift",
 	Shape = Enum.PartType.Cylinder,
 	Size = Vector3.new(2, 20, 20),
@@ -230,6 +246,7 @@ local climaxPortal = makePart({
 	Transparency = 1,
 	CanCollide = false,
 })
+end
 
 -- Server Game State
 local bossState = {
@@ -307,61 +324,75 @@ local function attachMaskFeatures(maskPart, eyeScale, eyeOffsetX)
 	wm.Parent = maskPart
 end
 
--- Build 4-Armed Hollow Stalker Boss Model (facing -X toward approaching hero)
-local bossModel = Instance.new("Model")
-bossModel.Name = "HollowStalkerBoss"
-bossModel.Parent = worldFolder
-
-local bossBody = makePart({
-	Name = "CloakTorso",
-	Size = Vector3.new(12, 16, 10),
-	Position = Vector3.new(342, 8, 0),
-	Color = Color3.fromRGB(24, 16, 40),
-	Material = Enum.Material.Fabric,
-	Parent = bossModel,
-})
-local bossAura = Instance.new("PointLight")
-bossAura.Color = Color3.fromRGB(190, 78, 255)
-bossAura.Range = 45
-bossAura.Brightness = 2.4
-bossAura.Parent = bossBody
-
-local bossNeck = makePart({
-	Name = "SegmentedBambooNeck",
-	Shape = Enum.PartType.Cylinder,
-	Size = Vector3.new(16, 2.8, 2.8),
-	CFrame = CFrame.new(340, 22, 0) * CFrame.Angles(0, 0, math.rad(96)),
-	Color = Color3.fromRGB(196, 182, 114),
-	Material = Enum.Material.Wood,
-	CanCollide = false,
-	Parent = bossModel,
-})
-
-local bossMask = makePart({
-	Name = "DemonMask",
-	Size = Vector3.new(3.2, 8, 6.5),
-	Position = Vector3.new(337, 29, 0),
-	Color = Color3.fromRGB(248, 242, 252),
-	Material = Enum.Material.SmoothPlastic,
-	CanCollide = false,
-	Parent = bossModel,
-})
-attachMaskFeatures(bossMask, 1.5, -1.65)
-
+-- Build or Reuse 4-Armed Hollow Stalker Boss Model (facing -X toward approaching hero)
+local bossModel = worldFolder:FindFirstChild("HollowStalkerBoss")
+local bossBody, bossNeck, bossMask
 local bossArms = {}
-for i = 1, 4 do
-	local side = (i <= 2) and -1 or 1
-	local high = (i % 2 == 1) and 4 or -1
-	local arm = makePart({
-		Name = "ShadowClaw_" .. i,
-		Size = Vector3.new(11, 1.8, 1.8),
-		CFrame = CFrame.new(340, 9 + high, side * 9) * CFrame.Angles(0, side * 0.5, 0.3),
-		Color = Color3.fromRGB(182, 74, 255),
-		Material = Enum.Material.Neon,
+if bossModel then
+	bossBody = bossModel:WaitForChild("CloakTorso")
+	bossNeck = bossModel:WaitForChild("SegmentedBambooNeck")
+	bossMask = bossModel:WaitForChild("DemonMask")
+	for i = 1, 4 do
+		local arm = bossModel:FindFirstChild("ShadowClaw_" .. i)
+		if arm then
+			table.insert(bossArms, arm)
+		end
+	end
+else
+	bossModel = Instance.new("Model")
+	bossModel.Name = "HollowStalkerBoss"
+	bossModel.Parent = worldFolder
+
+	bossBody = makePart({
+		Name = "CloakTorso",
+		Size = Vector3.new(12, 16, 10),
+		Position = Vector3.new(342, 8, 0),
+		Color = Color3.fromRGB(24, 16, 40),
+		Material = Enum.Material.Fabric,
+		Parent = bossModel,
+	})
+	local bossAura = Instance.new("PointLight")
+	bossAura.Color = Color3.fromRGB(190, 78, 255)
+	bossAura.Range = 45
+	bossAura.Brightness = 2.4
+	bossAura.Parent = bossBody
+
+	bossNeck = makePart({
+		Name = "SegmentedBambooNeck",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(16, 2.8, 2.8),
+		CFrame = CFrame.new(340, 22, 0) * CFrame.Angles(0, 0, math.rad(96)),
+		Color = Color3.fromRGB(196, 182, 114),
+		Material = Enum.Material.Wood,
 		CanCollide = false,
 		Parent = bossModel,
 	})
-	table.insert(bossArms, arm)
+
+	bossMask = makePart({
+		Name = "DemonMask",
+		Size = Vector3.new(3.2, 8, 6.5),
+		Position = Vector3.new(337, 29, 0),
+		Color = Color3.fromRGB(248, 242, 252),
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		Parent = bossModel,
+	})
+	attachMaskFeatures(bossMask, 1.5, -1.65)
+
+	for i = 1, 4 do
+		local side = (i <= 2) and -1 or 1
+		local high = (i % 2 == 1) and 4 or -1
+		local arm = makePart({
+			Name = "ShadowClaw_" .. i,
+			Size = Vector3.new(11, 1.8, 1.8),
+			CFrame = CFrame.new(340, 9 + high, side * 9) * CFrame.Angles(0, side * 0.5, 0.3),
+			Color = Color3.fromRGB(182, 74, 255),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Parent = bossModel,
+		})
+		table.insert(bossArms, arm)
+	end
 end
 
 -- Spawn Bamboo-Neck Void Mimics across Zone 1
